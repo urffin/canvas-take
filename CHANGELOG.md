@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - Add opt-in `palette: { mode: 'sampled', source, accentColors? }` to both GIF adapter factories. The adapter builds one palette from a replayable clip and preserves reserved RGB accents after composition.
 - Release the finished GIF Blob when the caller drops its reference, including when the caller retains the exporter.

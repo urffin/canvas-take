@@ -202,7 +202,7 @@ try {
 | Adapter `maxColors` | Maximum colors per palette, integer `2..256`, default `256` |
 | Adapter `quality` | `high` (default, RGB565) or `fast` (RGB444) |
 | Adapter `dither` (since 0.10.0) | `none` (default) or `bayer-4x4` (ordered dithering) |
-| Adapter `palette` | Optional shared palette from a replayable clip. The default is per-frame palettes |
+| Adapter `palette` (since 0.11.0) | Optional shared palette from a replayable clip. The default is per-frame palettes |
 
 Set `dither: 'bayer-4x4'` in `createGifencEncoder` or `createGifWorkerEncoder` to smooth
 palette-limited gradients. Bayer can add a visible pattern, increase file size and take
