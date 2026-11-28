@@ -17,7 +17,7 @@ const run = (args, cwd) => execFileSync(process.execPath, [npm, ...args], {
 try {
     const [packed] = JSON.parse(run(['pack', '--json', '--pack-destination', workspace], root));
     assert.equal(packed.filename, packed.filename.split(/[\\/]/).at(-1));
-    for (const required of ['dist/index.js', 'dist/index.d.ts', 'dist/gif.js', 'dist/gif.d.ts', 'dist/gifenc.js', 'dist/gifenc.d.ts', 'dist/gifenc-LICENSE.txt', 'dist/gif-worker.js', 'dist/gif-worker.d.ts', 'dist/gif-worker-runtime.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
+    for (const required of ['dist/index.js', 'dist/index.d.ts', 'dist/gif.js', 'dist/gif.d.ts', 'dist/gifenc.js', 'dist/gifenc.d.ts', 'dist/gifenc-LICENSE.txt', 'dist/gif-worker.js', 'dist/gif-worker.d.ts', 'dist/gif-worker-runtime.js', 'docs/gif-encoder.md', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
         assert.ok(packed.files.some(file => file.path === required), `Missing ${required}`);
     }
     await writeFile(join(workspace, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
@@ -89,7 +89,7 @@ const createApng:()=>ApngExporter = () => createApngExporter(apngOptions); void 
 if (!import.meta.resolve('@grundyjs/canvas-take/apng/worker-runtime').endsWith('/apng-worker-runtime.js')) throw new Error('Missing public APNG Worker asset');
 import { createCanvasRecorder, type RecorderOptions, type RecordingResult } from '@grundyjs/canvas-take';
 import { createGifExporter, type GifEncoderFactory } from '@grundyjs/canvas-take/gif';
-import { createGifencEncoder, type GifencOptions } from '@grundyjs/canvas-take/gif/gifenc';
+import { createGifencEncoder, type GifencOptions, type GifSampledPaletteOptions } from '@grundyjs/canvas-take/gif/gifenc';
 import { createGifWorkerEncoder, type GifWorkerOptions } from '@grundyjs/canvas-take/gif/worker';
 import { createOfflineVideoExporter, type OfflineVideoOptions } from '@grundyjs/canvas-take/video';
 import { createWebCodecsVideoEncoder } from '@grundyjs/canvas-take/video/webcodecs';
@@ -120,6 +120,42 @@ await gif.addFrame({ width: 1, height: 1, getContext: () => ({ getImageData: () 
 const blob = await gif.finish();
 if (blob.type !== 'image/gif' || blob.size < 20) throw new Error('Invalid packed GIF result');
 gif.dispose();
+const sampledCanvas = { width: 1, height: 1, getContext: () => ({ getImageData: () => ({ data: new Uint8ClampedArray([242, 245, 249, 255]) }) }) } as unknown as HTMLCanvasElement;
+let sampledReads = 0;
+const palette: GifSampledPaletteOptions = { mode: 'sampled', source: { frameCount: 1, async readFrame(index, signal) {
+    if (index !== 0 || !(signal instanceof AbortSignal)) throw new Error('Invalid sampled read');
+    sampledReads++;
+    return sampledCanvas;
+} }, accentColors: [[242, 245, 249]] as const };
+const sampledWorkerOptions: GifWorkerOptions = { palette, workerUrl: new URL('/gif-worker-runtime.js', import.meta.url) };
+const sampledWorker: GifEncoderFactory = createGifWorkerEncoder(sampledWorkerOptions); void sampledWorker;
+const defaultWorker: GifEncoderFactory = createGifWorkerEncoder({ palette: undefined }); void defaultWorker;
+const defaultSync: GifEncoderFactory = createGifencEncoder({ palette: undefined }); void defaultSync;
+// @ts-expect-error palette mode is sampled
+const invalidPaletteMode: GifencOptions = { palette: { ...palette, mode: 'global' } }; void invalidPaletteMode;
+// @ts-expect-error a replay source needs both its count and reader
+const incompletePalette: GifWorkerOptions = { palette: { mode: 'sampled', source: { frameCount: 1 } } }; void incompletePalette;
+// @ts-expect-error readFrame returns a canvas or a promise of a canvas
+const invalidPaletteReader: GifSampledPaletteOptions = { ...palette, source: { frameCount: 1, readFrame: async () => new Blob() } }; void invalidPaletteReader;
+// @ts-expect-error accent entries are RGB triples
+const invalidPaletteAccent: GifSampledPaletteOptions = { ...palette, accentColors: [[1, 2, 3, 4]] }; void invalidPaletteAccent;
+// @ts-expect-error null is not an omitted palette
+const nullPalette: GifencOptions = { palette: null }; void nullPalette;
+// @ts-expect-error palette belongs to the adapter options
+const invalidExporterOptions: Parameters<typeof createGifExporter>[0] = { encoder, palette }; void invalidExporterOptions;
+const sampled = createGifExporter({ encoder: createGifencEncoder({ maxColors: 64, palette }) });
+await sampled.addFrame(sampledCanvas, 50);
+await sampled.addFrame(sampledCanvas, 100);
+const sampledBlob = await sampled.finish();
+sampled.dispose();
+if (sampledReads !== 1 || sampledBlob.type !== 'image/gif' || sampledBlob.size < 24) throw new Error('Invalid packed sampled GIF result');
+if (!import.meta.resolve('@grundyjs/canvas-take/gif/worker-runtime').endsWith('/gif-worker-runtime.js')) throw new Error('Missing packed GIF Worker');
+try {
+    import.meta.resolve('@grundyjs/canvas-take/internal/gif-sampled-encoder.js');
+    throw new Error('Private GIF implementation unexpectedly exported');
+} catch (error) {
+    if ((error as { code?: string }).code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw error;
+}
 // Contract-only packed consumer: deliberately fake bytes, no real codec/container.
 let disposed = 0;
 const offlineOptions: OfflineVideoOptions = {

@@ -3,8 +3,7 @@ import type { GifencOptions } from './gifenc.js';
 import { rawPreparation, sampledPalettePreparation, validateRawFrame, type InternalGifEncoder } from './gif-internal.js';
 import { resolveGifDither } from './internal/gif-dither.js';
 import { collectGifPaletteSample, normalizeGifPaletteSampling } from './internal/gif-palette-sampling.js';
-import { readGifPrivateOption, sampledPaletteAction, sampledPaletteMode, sampledPaletteWorkerSource,
-    unsupportedSampledPalette } from './internal/gif-palette-protocol.js';
+import { sampledPaletteAction, sampledPaletteMode, unsupportedSampledPalette } from './internal/gif-palette-protocol.js';
 
 export interface GifWorkerOptions extends GifencOptions {
     /** Override the module Worker asset URL when copying assets or using a bundler. */
@@ -22,8 +21,8 @@ export function createGifWorkerEncoder(options: GifWorkerOptions = {}): GifEncod
     if (quality !== 'high' && quality !== 'fast') throw new TypeError('quality must be high or fast');
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2147483647) throw new RangeError('timeoutMs must be in (0, 2147483647]');
     const dither = resolveGifDither(options.dither);
-    const request = readGifPrivateOption(options, sampledPaletteWorkerSource);
-    const sampledSource = request && normalizeGifPaletteSampling(request.value, maxColors);
+    const { palette } = options;
+    const sampledSource = palette === undefined ? undefined : normalizeGifPaletteSampling(palette, maxColors);
     return ({ repeat }) => {
         if (typeof Worker === 'undefined') throw new Error('GIF Worker encoding is not supported in this environment');
         let worker: Worker | undefined = workerUrl === undefined

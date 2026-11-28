@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareApngNext, verifyApngNext } from './apng-next.mjs';
 import { prepareWebpNext, verifyWebpNext } from './webp-next.mjs';
 import { prepareVideoNext, verifyVideoNext } from './video-next.mjs';
+import { prepareGifNext, verifyGifNext } from './gif-next.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const npm = process.env.npm_execpath;
 if (!npm) throw Error('Use npm run test:next');
@@ -29,8 +30,10 @@ run(['install', ...(process.argv.includes('--offline-install') ? ['--offline'] :
 await prepareApngNext(root, workspace);
 await prepareWebpNext(root, workspace);
 if (process.argv.includes('--video-browser')) await prepareVideoNext(root, workspace);
+if (process.argv.includes('--gif-browser')) await prepareGifNext(root, workspace);
 run(['run', 'build'], workspace);
 if (process.argv.includes('--apng-browser')) await verifyApngNext(root, workspace);
 if (process.argv.includes('--webp-browser')) await verifyWebpNext(root, workspace);
 if (process.argv.includes('--video-browser')) await verifyVideoNext(root, workspace);
+if (process.argv.includes('--gif-browser')) await verifyGifNext(root, workspace);
 console.log(`Next integration build passed. Browser check: npm start --prefix "${workspace}"`);

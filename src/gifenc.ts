@@ -6,14 +6,31 @@ import { resolveGifencSettings } from './internal/gifenc-settings.js';
 import { normalizeGifAccentColors } from './internal/gif-palette-sampling.js';
 import { readGifPrivateOption, sampledPaletteCodecRequest } from './internal/gif-palette-protocol.js';
 import { createSampledGifCodec } from './internal/gif-sampled-codec.js';
+import { createSampledGifencEncoder } from './internal/gif-sampled-encoder.js';
+
+/** Build one color palette from selected frames of a replayable clip. */
+export interface GifSampledPaletteOptions {
+    readonly mode: 'sampled';
+    readonly source: {
+        /** Positive safe integer used to select up to four representative frame indices. */
+        readonly frameCount: number;
+        /** Return a canvas for immediate readback. Calls are sequential and can be cancelled. */
+        readonly readFrame: (index: number, signal: AbortSignal) =>
+            HTMLCanvasElement | OffscreenCanvas | Promise<HTMLCanvasElement | OffscreenCanvas>;
+    };
+    /** Exact RGB colors to reserve and match after composition. */
+    readonly accentColors?: readonly (readonly [number, number, number])[];
+}
 
 export interface GifencOptions {
-    /** Maximum colors per frame: 2..256. Default 256. */
+    /** Maximum colors per palette: 2..256. Default 256. */
     readonly maxColors?: number;
     /** high: RGB565 quantization; fast: RGB444. Default high. */
     readonly quality?: 'high' | 'fast';
     /** Optional ordered 4×4 Bayer dithering. Default none. */
     readonly dither?: 'none' | 'bayer-4x4';
+    /** Use a shared palette for the clip. Omission or undefined uses per-frame palettes. */
+    readonly palette?: GifSampledPaletteOptions | undefined;
 }
 /** Optional gifenc adapter. Import only when using this implementation. */
 export function createGifencEncoder(options: GifencOptions = {}): GifEncoderFactory {
@@ -24,6 +41,8 @@ export function createGifencEncoder(options: GifencOptions = {}): GifEncoderFact
         const accents = normalizeGifAccentColors(request.value, maxColors);
         return ({ repeat }) => createSampledGifCodec(repeat, settings, accents).encoder;
     }
+    const { palette } = options;
+    if (palette !== undefined) return createSampledGifencEncoder(settings, palette);
     const mapPalette = dither === 'bayer-4x4' ? applyBayerPalette : applyPalette;
     return ({ repeat }) => {
         let encoder: ReturnType<typeof GIFEncoder> | undefined = GIFEncoder();

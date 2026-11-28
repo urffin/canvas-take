@@ -144,6 +144,22 @@ test('abort during initial yield never sends a frame; successful finish detaches
     secondController.abort(); assert.equal(successful.state, 'finished');
     successful.dispose(); assert.equal(second.calls.disposed, 1);
 });
+test('a settling frame leaves cancellation registered for the next finish', async () => {
+    const controller = new AbortController();
+    const reason = new DOMException('cancelled the pending finish', 'AbortError');
+    let finishing;
+    const { encoder, calls } = spy({ finish: () => new Promise(() => {}) });
+    const gif = create({ encoder, signal: controller.signal, onProgress({ phase }) {
+        if (phase === 'encoding') queueMicrotask(() => { finishing = gif.finish(); });
+    } });
+    await gif.addFrame(canvas(), 50);
+    assert.equal(gif.state, 'encoding');
+    assert.ok(finishing);
+    controller.abort(reason);
+    await assert.rejects(finishing, error => error === reason);
+    assert.equal(gif.state, 'aborted');
+    assert.equal(calls.disposed, 1);
+});
 test('invalid inputs, resizing, tainted canvas and codec failures release owned resources', async () => {
     for (const reason of ['empty', 'duration', 'dimensions', 'resize', 'tainted', 'context', 'frameError', 'finishError', 'invalidBytes']) {
         const overrides = reason === 'frameError' ? { addFrame() { throw new Error('codec failed'); } }

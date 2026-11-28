@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add opt-in `palette: { mode: 'sampled', source, accentColors? }` to both GIF adapter factories. The adapter builds one palette from a replayable clip and preserves reserved RGB accents after composition.
+- Release the finished GIF Blob when the caller drops its reference, including when the caller retains the exporter.
+
 ## 0.10.0 — 2026-11-21
 
 - Add opt-in `dither: 'bayer-4x4'` to both supplied GIF adapters. Default GIF bytes and the legacy Worker protocol remain compatible. Explicit Bayer requires Worker support before frame transfer.

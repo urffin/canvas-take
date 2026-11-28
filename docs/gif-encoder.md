@@ -70,6 +70,55 @@ is negotiated independently. A Worker that supports Bayer can accept prepared op
 Synchronous mapping runs for a whole frame. The Worker can be terminated on cancellation
 or timeout during mapping.
 
+### Optional shared palette
+
+Use `palette` in `createGifencEncoder` or `createGifWorkerEncoder` to
+build one palette from a replayable clip. The default is a per-frame palette.
+The adapter reads up to four evenly spaced frames, including the endpoints,
+and samples at most 64×64 pixels from each. A separate replay canvas allows
+the export loop to reuse its own canvas as usual.
+
+```ts
+import { createGifExporter } from '@grundyjs/canvas-take/gif';
+import type { GifSampledPaletteOptions } from '@grundyjs/canvas-take/gif/gifenc';
+import { createGifWorkerEncoder } from '@grundyjs/canvas-take/gif/worker';
+
+const replayCanvas = new OffscreenCanvas(width, height);
+const palette: GifSampledPaletteOptions = {
+    mode: 'sampled',
+    source: {
+        frameCount,
+        async readFrame(index, signal) {
+            signal.throwIfAborted();
+            await renderFrame(index, replayCanvas, signal);
+            return replayCanvas;
+        }
+    },
+    accentColors: [[242, 245, 249]]
+};
+const gif = createGifExporter({
+    encoder: createGifWorkerEncoder({ maxColors: 64, palette })
+});
+```
+
+Submit frames and durations to `gif.addFrame` and call `gif.finish()` as
+usual. The sample source describes the clip and supplies canvases matching
+the first encoded frame. The adapter reads the canvases in sequence using
+the export background. Use the provided `AbortSignal` to cancel asynchronous
+replay. Sample reads sit outside the Worker request timeout.
+
+`accentColors` reserves exact RGB triples after composition. Unique accent
+colors count toward `maxColors`, and the option works with both quality
+settings and Bayer. The 64 KiB sample bound covers compact RGBA data.
+Readback, full-frame snapshots, codec allocations, and output use separate memory.
+
+For Worker export, deploy the matching `gif-worker-runtime.js` and
+`gifenc.js` together. A runtime that cannot confirm the sampled mode
+rejects with `NotSupportedError` before a sample read or pixel transfer.
+The prepared-frame path works with a runtime that confirms the shared
+palette. See the trade-offs on representative clips in the
+[design and measurements](https://github.com/urffin/canvas-take/blob/master/docs/gif-sampled-palette-design.md).
+
 ## Verification
 
 The browser suite also serves the real `examples/gif.html`. It triggers all three limit messages, corrects settings and retries, downloads and independently decodes the 800×450 GIF (121 frames, 8 seconds including the final hold), checks stale preview/download removal after a new failure, and cancels with blank/unlimited fields. These checks run in Chromium and Firefox and wait for observed Workers to close.
@@ -78,7 +127,12 @@ GIF limits introduced in 0.5.0 (`maxFramePixels`, `maxFrames`, `maxDurationMs`) 
 
 Run `npx playwright install chromium firefox` once, then `npm run test:browser`. The browser suite serves built modules with `worker-src 'self'`, observes actual Worker creation/closure, exports through a real canvas and downloads the GIF for independent decoding with gifuct-js. It checks every pixel, dimensions, frame count/durations, repeat count and progress events. An open-ended frame producer keeps the cancellation case active until the test clicks Cancel after observing a completed frame; no machine-speed-dependent delay is used. A second export on the same page must create and close a fresh Worker and produce the expected GIF. CI installs both browsers and retains the HTML report, GIF outputs, and failure screenshots/traces for seven days. These tests exercise direct module loading; the separate Next.js job covers bundler compilation.
 
-`npm run test:next` packs the local library and builds an isolated Next.js 16.3.0 / React 19.2.8 consumer with Turbopack. These are the site's installed versions at the time this fixture was added. Its client component uses the default Worker URL, export progress and cancellation under `worker-src 'self'`. The temporary directory is printed and retained for browser checks with the printed `npm start` command. A build pass alone does not establish browser execution or cancellation; verify those separately. This check does not modify the website checkout or publish a package. CI runs the build as a separate job.
+`npm run test:next:gif` installs a local tarball in an isolated Next.js
+16.3.0 / React 19.2.8 consumer and starts the production build. Chromium and
+Firefox exercise the installed package directly and both the bundled and
+copied Worker paths in Next.js under `worker-src 'self'`. Each check compares
+the synchronous and Worker results, cancels one export, verifies Worker
+closure, and independently decodes the retry.
 
 Tests use gifuct-js as an independent parser/LZW decoder, checking full pixel patches, dimensions, frame delays, long final holds, loop extension values, alpha composition and palette limits. Lifecycle tests cover pre-abort, abort/dispose during pending frame/finalization calls, late rejection, codec exceptions, tainted canvas, resize, empty exports, duplicate operations and exactly-once adapter disposal. Releasing references makes buffers eligible for garbage collection; tests do not claim a particular GC schedule.
 

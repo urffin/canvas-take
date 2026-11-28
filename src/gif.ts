@@ -82,10 +82,8 @@ export function createGifExporter(options: GifExportOptions): GifExporter {
         try { onProgress?.(Object.freeze({ phase, framesEncoded: frames, durationMs: duration,
             ...(totalFrames === undefined ? {} : { totalFrames }) })); } catch {}
     }
-    let rejectCancelled!: (error: unknown) => void;
+    let rejectOperation: ((reason: unknown) => void) | undefined;
     let cancellation: { reason: unknown } | undefined;
-    const cancelled = new Promise<never>((_, reject) => { rejectCancelled = reject; });
-    void cancelled.catch(() => {});
     function cleanup(): void {
         signal?.removeEventListener('abort', onAbort);
         preparation.dispose();
@@ -98,7 +96,7 @@ export function createGifExporter(options: GifExportOptions): GifExporter {
         if (state !== 'ready' && state !== 'encoding') return;
         state = 'aborted';
         cancellation ??= { reason: abortError() };
-        rejectCancelled(cancellation.reason);
+        rejectOperation?.(cancellation.reason);
         cleanup();
         report('aborted');
     }
@@ -113,11 +111,18 @@ export function createGifExporter(options: GifExportOptions): GifExporter {
     async function operation<T>(work: () => Promise<T>): Promise<T> {
         ready();
         state = 'encoding';
+        // A pending cancellation promise retains the reactions of each race that uses it.
+        let rejectCancelled!: (reason: unknown) => void;
+        const cancelled = new Promise<never>((_, reject) => { rejectCancelled = reject; });
+        rejectOperation = rejectCancelled;
         try { return await Promise.race([work(), cancelled]); }
         catch (error) {
             if (cancellation) throw cancellation.reason;
             if (state === 'encoding') { state = 'failed'; cleanup(); report('failed'); }
             throw error;
+        } finally {
+            // A frame can become ready before its promise settles and a new operation begins.
+            if (rejectOperation === rejectCancelled) rejectOperation = undefined;
         }
     }
     return Object.freeze({
@@ -185,7 +190,7 @@ export function createGifExporter(options: GifExportOptions): GifExporter {
             state = 'disposed';
             if (unfinished) {
                 cancellation ??= { reason: new DOMException('GIF exporter disposed', 'AbortError') };
-                rejectCancelled(cancellation.reason);
+                rejectOperation?.(cancellation.reason);
             }
             cleanup();
             if (unfinished) report('disposed');

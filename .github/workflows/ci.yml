@@ -106,7 +106,7 @@ jobs:
           retention-days: 7
 
   next-integration:
-    name: Next.js packed WebP Worker consumer (Chromium / Firefox)
+    name: Next.js packed WebP and GIF Workers (Chromium / Firefox)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -119,16 +119,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox
-      - name: Verify production Next.js WebP, cancellation and decoded retry
+      - name: Verify packed and production Next.js Workers, cancellation and decoded retry
         shell: bash
-        run: npm run test:next:webp 2>&1 | tee webp-next-ci.log
+        run: npm run test:next:webp -- --gif-browser 2>&1 | tee next-workers-ci.log
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: next-webp-results
+          name: next-worker-results
           path: |
             benchmark-results/webp-public-next/
-            webp-next-ci.log
+            benchmark-results/gif-public-next/
+            next-workers-ci.log
           retention-days: 7
 
   public-video-next:

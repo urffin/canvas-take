@@ -14,17 +14,17 @@ the 12 main cases and raised it by 6.9% in the shared-blue stress case.
 [Accent study](gif-accent-palette-benchmark.md) ·
 [Mapping study](gif-accent-mapping-benchmark.md)
 
-## Proposed option
+## Public option
 
-Add an optional `palette` member to `GifencOptions` in a later public step.
-`GifWorkerOptions` already extends that interface. Both adapters default to
+The optional `palette` member of `GifencOptions` accepts
+`GifSampledPaletteOptions`. `GifWorkerOptions` extends that interface. Both adapters default to
 the current per-frame quantizer, writer and Worker messages when `palette`
-is omitted or `undefined`. The draft leaves the GIF controller options and
-the custom encoder contract unchanged.
+is omitted or `undefined`. The GIF controller options and the custom encoder
+contract stay the same.
 
 ```ts
-// Draft only. Proposed member of GifencOptions.
-readonly palette?: {
+// GifSampledPaletteOptions in the gif/gifenc entry.
+interface GifSampledPaletteOptions {
     readonly mode: 'sampled';
     readonly source: {
         readonly frameCount: number;
@@ -34,7 +34,7 @@ readonly palette?: {
         ) => HTMLCanvasElement | OffscreenCanvas | Promise<HTMLCanvasElement | OffscreenCanvas>;
     };
     readonly accentColors?: readonly (readonly [number, number, number])[];
-};
+}
 ```
 
 - `source` is a replayable view of the clip. `frameCount` is a positive safe
@@ -274,5 +274,110 @@ runtime share the palette installation, exact RGB correction and GIF writing.
 
 The build and all 58 Node GIF tests passed. The public declarations and package
 export map match 5bd3b38. The Worker adapter bundle stays codec-free. The
-runtime still imports the adjacent `gifenc.js`. Browser execution and the G8
-timing and memory profiles are separate verification steps.
+runtime still imports the adjacent `gifenc.js`.
+
+## Private browser verification (G9)
+
+The [browser test](../test/browser/gif-sampled.spec.mjs) observes the native
+module Worker's messages and transfers. The default runtime advertises raw
+version 1 and accepts `raw-frame-v1`. A fixture independently changes the
+advertised raw version to 99 while preserving `sampled-v1`. That Worker
+acknowledges the same 48 KiB sample and accepts three prepared `frame`
+messages. The sync, raw, prepared, and retry GIFs match byte for byte.
+
+The checks stop the Worker at the sample and first raw-frame requests. Each
+attempt reports one abort with the original reason and terminates its Worker
+once. The repeat export decodes to one global palette, no local tables,
+the exact opaque and composited accents, 50/90/560 ms delays, and loop count
+3. The legacy runtime still handles an ordinary GIF and rejects sampled
+mode before replay or a pixel transfer.
+
+The native scenarios ran on Chromium 156.0.8078.4 and Firefox 157.0.
+Both high/undithered and fast/Bayer passed in each engine.
+Firefox ran the same page scenario in its headless executable after
+Playwright launch and navigation timeouts. The bundle graph confirms that
+the Worker adapter and controller stay codec-free, the runtime loads its
+adjacent `gifenc.js`, and the private synchronous entry bundles its codec.
+The public-candidate declaration, installed-package, deployed Worker,
+production Next.js, and CI checks remain part of the public API stage.
+
+## Adapter profiles (G8)
+
+Run `npm run build` and then
+`node --expose-gc scripts/benchmark-gif-sampled-adapters.mjs`. Results are
+written under `benchmark-results/gif-sampled-adapters/`. The full run used
+Node 22.17.0 on Windows 10.0.19045 with an AMD FX-8350. It exercises built
+adapters with actual Node Worker threads and structured-clone transfers.
+The benchmark Canvas test double replays fixed RGBA pixels. Browser
+profiling timed out before the measurements, so the numbers below are
+specific to Node and this Canvas test double.
+
+The 125 timings are five paired rounds across the five clips and five
+settings after warmup. All modes use high quality, a 64-color limit, and
+no dithering. Timing includes replay and preparation for the sampled
+palette, frame processing, and finish. It excludes live fixture painting,
+output hashing, and memory profiling. Sampled sync and Worker matched the
+original exact RGB mapper's GIF bytes on all five clips. The per-frame
+adapters also matched each other.
+
+| Clip | Per-frame sync | Sampled sync | Exact reference | Sampled Worker | Per-frame Worker | Paired Worker vs sampled sync |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flat text, 16 frames | 237 ms | 498 ms | 512 ms | 575 ms | 355 ms | +15.6% (+14.4% to +22.3%) |
+| Moving gradient, 16 frames | 462 ms | 519 ms | 512 ms | 658 ms | 632 ms | +29.9% (+23.9% to +33.4%) |
+| Scene cut, 16 frames | 339 ms | 512 ms | 482 ms | 642 ms | 501 ms | +31.4% (+11.7% to +38.2%) |
+| Shared-blue stress, 16 frames | 213 ms | 475 ms | 475 ms | 556 ms | 365 ms | +24.4% (+8.4% to +29.7%) |
+| Scene cut, 96 frames at 640×360 | 2,802 ms | 2,016 ms | 2,427 ms | 2,034 ms | 2,943 ms | −1.2% (−11.9% to +8.7%) |
+
+The table shows medians. The last column is the median and range of
+within-round differences, with a positive value meaning more time. On the
+96-frame clip, sampled preparation took 295 ms in sync and 387 ms in the
+Worker. Sampled sync took 30.3% less time than per-frame sync (15.3% to
+35.0% less), and sampled Worker took 30.9% less than per-frame Worker
+(26.5% to 35.5% less). The sampled GIF was 828,320 bytes, compared with
+1,094,829 bytes for per-frame. The sampled sync path took 16.3% less time
+than the original exact RGB mapper on this clip (4.7% to 24.3% less).
+
+The 75 separately profiled runs measured sampled maxima of process RSS
+above a forced-GC baseline. RSS includes the entire Node process and its
+Worker threads. It varies with allocator behavior. On the long clip the
+sampled peaks were 7.8 MiB for sync (7.0–33.8 MiB) and 23.5 MiB for Worker
+(16.6–27.6 MiB). The per-frame medians were 26.4 and 62.4 MiB respectively.
+Both sampled adapters allocated one 65,536-byte palette sample. Worker
+transfers detached the sample and all sent frame buffers. The sample,
+replay and live readbacks, and transferred buffers were unreachable at
+the post-GC checkpoints with terminal exporters still held.
+
+At the blocked first replay read, the median time from actual abort
+delivery to rejection was 0.28 ms for sync (0.21–0.58 ms) and 0.39 ms for
+Worker (0.27–0.55 ms), seven trials each. Both adapters preserved the
+reason and ignored the late callback. Timer scheduling before delivery
+varied separately.
+
+Each adapter completed six alternating success/abort cycles with all
+terminal exporters held. The Node `arrayBuffers` counter increased by
+exactly 828,320 bytes per successful export and stayed flat after each
+abort. The per-frame and exact-reference controls also showed one GIF's
+worth of backing storage when a finished exporter was held. A follow-up
+run observed the Blob itself via WeakRef in all five modes. Releasing the
+terminal exporters returned the counter to within 1 KiB of its baseline.
+
+### Result Blob lifetime fix
+
+The controller reused a pending cancellation promise across all operations.
+Its `Promise.race` reactions kept the fulfilled finish promise and its Blob
+reachable from the exporter, including after disposal. The controller now
+registers cancellation for each operation and clears its resolver when that
+operation settles. A settling frame preserves the resolver for a finish
+that has already started.
+
+The regression reproduced all eight unwanted Blob references in Node before
+the fix. After the fix, forced GC in Node 22.17.0, Chromium 156.0.8078.4, and
+Firefox 157.0 collected all eight while their finished or disposed exporters
+remained reachable. The cases cover the per-frame and sampled palettes in
+both adapters. The caller-owned control Blob remained available until its
+caller reference was released. All four Workers terminated in each engine.
+
+In the repeated 96-frame Node check, finished sampled exporters previously
+accounted for 828,320 bytes each in `arrayBuffers`. After the fix, held
+exporters recorded zero bytes above baseline after GC. The 96-frame GIF
+hashes matched the earlier run for both palette modes.

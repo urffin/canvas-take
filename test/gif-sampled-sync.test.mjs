@@ -6,7 +6,6 @@ import gifenc from 'gifenc';
 import { decompressFrames, parseGIF } from 'gifuct-js';
 import { createGifExporter } from '../dist/gif.js';
 import { createGifencEncoder } from '../dist/gifenc.js';
-import { createSampledGifencEncoder } from '../dist/internal/gif-sampled-encoder.js';
 import { collectGifPaletteSample, gifPaletteSampleIndices, normalizeGifPaletteSampling } from '../dist/internal/gif-palette-sampling.js';
 import { buildSampledGifPalette, createGifAccentCorrection } from '../dist/internal/gif-sampled-palette.js';
 import { makePaletteFrames, paletteScenes } from '../benchmarks/gif-palette-scenes.mjs';
@@ -94,14 +93,14 @@ test('G2 sync: validate before use and snapshot the count, reader and ordered RG
         [{ mode: 'sampled', source, accentColors: [[1, 2, 256]] }, RangeError],
         [{ mode: 'sampled', source, accentColors: [[1, 2, 3], [4, 5, 6], [7, 8, 9]] }, RangeError]
     ]) {
-        assert.throws(() => createSampledGifencEncoder({ maxColors: 2 }, invalid), error);
+        assert.throws(() => createGifencEncoder({ maxColors: 2, palette: invalid }), error);
     }
-    assert.throws(() => createSampledGifencEncoder({ quality: 'unknown' }, { mode: 'sampled', source }), TypeError);
-    assert.throws(() => createSampledGifencEncoder({ dither: 'unknown' }, { mode: 'sampled', source }), TypeError);
-    assert.throws(() => createSampledGifencEncoder({ maxColors: 1 }, { mode: 'sampled', source }), RangeError);
+    assert.throws(() => createGifencEncoder({ quality: 'unknown', palette: { mode: 'sampled', source } }), TypeError);
+    assert.throws(() => createGifencEncoder({ dither: 'unknown', palette: { mode: 'sampled', source } }), TypeError);
+    assert.throws(() => createGifencEncoder({ maxColors: 1, palette: { mode: 'sampled', source } }), RangeError);
     const first = [91, 82, 73], second = [68, 51, 42];
     const spec = { mode: 'sampled', source, accentColors: [first, [...first], second] };
-    const factory = createSampledGifencEncoder({ maxColors: 4 }, spec);
+    const factory = createGifencEncoder({ maxColors: 4, palette: spec });
     spec.mode = 'invalid';
     source.frameCount = 50;
     source.readFrame = () => { throw new Error('Caller replaced the original reader'); };
@@ -115,8 +114,8 @@ test('G2 sync: validate before use and snapshot the count, reader and ordered RG
 });
 
 test('G2 sync: reserve the budget, skip redundant reads and quantize only the compact prefix', async () => {
-    const full = createSampledGifencEncoder({ maxColors: 2 }, descriptor(
-        () => { throw new Error('No reads when the accents fill the budget'); }, 24, [accent, near]));
+    const full = createGifencEncoder({ maxColors: 2, palette: descriptor(
+        () => { throw new Error('No reads when the accents fill the budget'); }, 24, [accent, near]) });
     const gif = await exportGif(full, [[makeCanvas([near, accent]), 100]], { repeat: 0 });
     assert.deepEqual(parseGIF(gif.buffer).gct.map(color => [...color]), [accent, near]);
 
@@ -131,8 +130,8 @@ test('G2 sync: reserve the budget, skip redundant reads and quantize only the co
         assert.deepEqual(buildSampledGifPalette(rgba([near]), 256, [], format), [near]);
     }
     const empty = makeCanvas([[17, 81, 194]]);
-    const missingAccents = createSampledGifencEncoder({}, descriptor(() => empty));
-    const explicitEmpty = createSampledGifencEncoder({}, descriptor(() => empty, 1, []));
+    const missingAccents = createGifencEncoder({ palette: descriptor(() => empty) });
+    const explicitEmpty = createGifencEncoder({ palette: descriptor(() => empty, 1, []) });
     assert.deepEqual(await exportGif(missingAccents, [[empty, 100]]), await exportGif(explicitEmpty, [[empty, 100]]));
 });
 
@@ -177,10 +176,10 @@ test('G3 sync: deterministic sample indices, grid centers and compact memory bou
 test('G3 sync: preserve the first snapshot and fail atomically on invalid replay', async () => {
     const canvas = makeCanvas([accent]);
     const order = [];
-    const factory = createSampledGifencEncoder({ maxColors: 2 }, descriptor(() => {
+    const factory = createGifencEncoder({ maxColors: 2, palette: descriptor(() => {
         order.push('sample');
         return black;
-    }, 1, [accent]));
+    }, 1, [accent]) });
     const exporter = createGifExporter({ encoder: factory, onProgress: p => order.push(p.phase) });
     const first = exporter.addFrame(sampleCanvas(1, 1, canvas.data, () => order.push('snapshot')), 25);
     assert.deepEqual(order, ['snapshot']);
@@ -197,15 +196,15 @@ test('G3 sync: preserve the first snapshot and fail atomically on invalid replay
         [() => ({ width: 1, height: 1, getContext: () => ({ getImageData() { throw taint; } }) }), error => error === taint],
         [() => Promise.reject(rejecting), error => error === rejecting]
     ]) {
-        const failed = createGifExporter({ encoder: createSampledGifencEncoder({}, descriptor(readFrame)) });
+        const failed = createGifExporter({ encoder: createGifencEncoder({ palette: descriptor(readFrame) }) });
         await assert.rejects(failed.addFrame(black, 30), expected);
         assert.equal(failed.state, 'failed');
         await assert.rejects(failed.finish(), /failed/);
     }
-    const direct = createSampledGifencEncoder({}, descriptor(() => black))({ repeat: -1 });
+    const direct = createGifencEncoder({ palette: descriptor(() => black) })({ repeat: -1 });
     await direct.addFrame({ width: 1, height: 1, data: rgba([accent]), durationMs: 30 });
     assert.ok(direct.finish() instanceof Uint8Array);
-    const alpha = createSampledGifencEncoder({}, descriptor(() => makeCanvas([translucent])))({ repeat: -1 });
+    const alpha = createGifencEncoder({ palette: descriptor(() => makeCanvas([translucent])) })({ repeat: -1 });
     await assert.rejects(alpha.addFrame({ width: 1, height: 1, data: rgba([accent]), durationMs: 30 }), /opaque/);
 });
 
@@ -236,8 +235,7 @@ test('G4–G5 sync: both presets and dither modes preserve decoded accents, timi
     for (const quality of ['high', 'fast']) {
         for (const dither of ['none', 'bayer-4x4']) {
             for (const maxColors of [2, 32, 64, 128, 256]) {
-                const factory = createSampledGifencEncoder({ quality, dither, maxColors },
-                    descriptor(index => frames[index], 2, [accent]));
+                const factory = createGifencEncoder({ quality, dither, maxColors, palette: descriptor(index => frames[index], 2, [accent]) });
                 const progress = [];
                 const timeline = [[frames[0], 23], [frames[1], 1804]];
                 const options = { background, repeat: 513, totalFrames: 1, maxFrames: 2, maxFramePixels: 5, maxDurationMs: 1820 };
@@ -266,7 +264,7 @@ test('G4 sync: matches archived exact GIFs for flat text, moving gradient and sc
         const sources = frames.map(frame => sampleCanvas(width, height, frame.data));
         const timeline = frames.map((frame, i) => [sources[i], frame.durationMs]);
         for (const maxColors of [32, 64, 128, 256]) {
-            const factory = createSampledGifencEncoder({ maxColors }, descriptor(index => sources[index], count, accents));
+            const factory = createGifencEncoder({ maxColors, palette: descriptor(index => sources[index], count, accents) });
             const bytes = await exportGif(factory, timeline, { repeat: 0 });
             const reference = archived.cases.find(row => row.mode === 'exact' && row.maxColors === maxColors && row.scene === scene);
             assert.equal(sha256(bytes), reference.sha256, scene + '/' + maxColors);
@@ -276,7 +274,7 @@ test('G4 sync: matches archived exact GIFs for flat text, moving gradient and sc
 
 test('G5 sync: empty and limited exports do not sample or advance counters for rejected frames', async () => {
     let reads = 0;
-    const factory = createSampledGifencEncoder({}, descriptor(() => { reads++; return black; }));
+    const factory = createGifencEncoder({ palette: descriptor(() => { reads++; return black; }) });
     const empty = createGifExporter({ encoder: factory });
     await assert.rejects(empty.finish(), /at least one frame/);
     assert.equal(reads, 0);
@@ -301,12 +299,12 @@ test('sync sampling abort settles an uncooperative reader, ignores its late reje
     let startRead, rejectRead, activeSignal;
     let blocked = true;
     const started = new Promise(resolve => { startRead = resolve; });
-    const factory = createSampledGifencEncoder({}, descriptor((_index, signal) => {
+    const factory = createGifencEncoder({ palette: descriptor((_index, signal) => {
         if (!blocked) return black;
         activeSignal = signal;
         startRead();
         return new Promise((_resolve, reject) => { rejectRead = reject; });
-    }));
+    }) });
     const abort = new AbortController();
     const events = [];
     const exporter = createGifExporter({ encoder: factory, signal: abort.signal, onProgress: p => events.push(p.phase) });
@@ -331,11 +329,11 @@ test('sync sampling disposal between grid chunks stops later source reads', asyn
     const data = Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => i % 4 === 3 ? 255 : 0);
     const calls = [], progress = [];
     let signal, exporter;
-    const encoder = createSampledGifencEncoder({}, descriptor((index, cancellation) => {
+    const encoder = createGifencEncoder({ palette: descriptor((index, cancellation) => {
         calls.push(index);
         signal = cancellation;
         return sampleCanvas(width, height, data, () => setTimeout(() => exporter.dispose(), 0));
-    }, 4));
+    }, 4) });
     exporter = createGifExporter({ encoder, onProgress: p => progress.push(p.phase) });
     await assert.rejects(exporter.addFrame(sampleCanvas(width, height, data), 50), { name: 'AbortError' });
     assert.equal(exporter.state, 'disposed');

@@ -7,8 +7,6 @@ import { pathToFileURL } from 'node:url';
 import { decompressFrames, parseGIF } from 'gifuct-js';
 import { createGifExporter } from '../dist/gif.js';
 import { createGifWorkerEncoder } from '../dist/gif-worker.js';
-import { createSampledGifWorkerEncoder } from '../dist/internal/gif-sampled-worker.js';
-import { createSampledGifencEncoder } from '../dist/internal/gif-sampled-encoder.js';
 import { createGifencEncoder } from '../dist/gifenc.js';
 import { createGifWorkerEncoder as legacyAdapter } from './fixtures/gif-worker-legacy-adapter.mjs';
 import { NodeModuleWorker } from './fixtures/node-module-worker.mjs';
@@ -135,11 +133,11 @@ test('sampled Worker raw and prepared output match sync and transfer one bounded
         [128, 'fast', 'bayer-4x4'], [256, 'high', 'none']
     ]) {
         const options = { maxColors, quality, dither };
-        const expected = await encode(createSampledGifencEncoder(options, spec), timeline);
+        const expected = await encode(createGifencEncoder({ ...options, palette: spec }), timeline);
         for (const raw of [true, false]) {
             records.use({ reply: msg => !raw && msg.activePalette ? { ...msg, rawPreparationVersion: 85 } : msg });
             const progress = [];
-            const bytes = await encode(createSampledGifWorkerEncoder(options, spec), timeline, {
+            const bytes = await encode(createGifWorkerEncoder({ ...options, palette: spec }), timeline, {
                 totalFrames: 2, maxFrames: 2, maxDurationMs: 2050, onProgress: p => progress.push(p.phase)
             });
             assert.deepEqual(bytes, expected);
@@ -164,8 +162,8 @@ test('full accent budget transfers a legal empty sample and never reads the repl
     const records = recordWorkers(t);
     const spec = makeDescriptor(() => { throw new Error('Sample reads must be skipped'); }, 24, [accent, [0, 0, 0]]);
     const maxColors = 2;
-    const expected = await encode(createSampledGifencEncoder({ maxColors }, spec));
-    const actual = await encode(createSampledGifWorkerEncoder({ maxColors }, spec));
+    const expected = await encode(createGifencEncoder({ maxColors, palette: spec }));
+    const actual = await encode(createGifWorkerEncoder({ maxColors, palette: spec }));
     assert.deepEqual(actual, expected);
     const worker = records.latest();
     await closed(worker);
@@ -183,16 +181,16 @@ test('mixed Worker assets preserve default traffic and reject an unconfirmed sam
     const mixed = pathToFileURL(join(dir, 'gif-worker-runtime.js'));
     let reads = 0;
     const spec = makeDescriptor(() => { reads++; return black; });
-    assert.throws(() => createSampledGifWorkerEncoder({}, undefined), TypeError);
+    assert.throws(() => createGifWorkerEncoder({ palette: null }), TypeError);
     assert.equal(records.count(), 0);
 
     const expected = await encode(createGifencEncoder({ maxColors: 32 }));
     for (const workerUrl of [legacyRuntime, mixed]) {
-        assert.deepEqual(await encode(createGifWorkerEncoder({ workerUrl, maxColors: 32 })), expected);
+        assert.deepEqual(await encode(createGifWorkerEncoder({ workerUrl, maxColors: 32, palette: undefined })), expected);
         const defaultWorker = records.latest();
         assert.deepEqual(defaultWorker.init, { repeat: 3, maxColors: 32, quality: 'high' });
         await closed(defaultWorker);
-        await assert.rejects(encode(createSampledGifWorkerEncoder({ workerUrl, maxColors: 32 }, spec)),
+        await assert.rejects(encode(createGifWorkerEncoder({ workerUrl, maxColors: 32, palette: spec })),
             { name: 'NotSupportedError' });
         const worker = records.latest();
         assert.equal(reads, 0);
@@ -208,7 +206,7 @@ test('mixed Worker assets preserve default traffic and reject an unconfirmed sam
         msg => msg.activePalette ? { ...msg, activeDither: 'unknown' } : msg
     ]) {
         records.use({ reply });
-        await assert.rejects(encode(createSampledGifWorkerEncoder({ dither: 'bayer-4x4' }, spec)), { name: 'NotSupportedError' });
+        await assert.rejects(encode(createGifWorkerEncoder({ dither: 'bayer-4x4', palette: spec })), { name: 'NotSupportedError' });
         const worker = records.latest();
         assert.deepEqual(worker.actions, ['init']);
         assert.deepEqual(worker.transfers, []);
@@ -228,7 +226,7 @@ test('malformed sample acknowledgement, timeout and transfer failure close the s
     ]) {
         records.use(fault);
         const progress = [];
-        const gif = createGifExporter({ encoder: createSampledGifWorkerEncoder(options, spec),
+        const gif = createGifExporter({ encoder: createGifWorkerEncoder({ ...options, palette: spec }),
             onProgress: p => progress.push([p.phase, p.framesEncoded]) });
         await assert.rejects(gif.addFrame(black, 80), message);
         assert.equal(gif.state, 'failed');
@@ -283,7 +281,7 @@ test('runtime rejects early, duplicate and malformed sample requests and cannot 
 test('abort at real Worker request entry closes it once and a fresh export matches sync', async t => {
     const records = recordWorkers(t);
     const spec = makeDescriptor(() => black);
-    const expected = await encode(createSampledGifencEncoder({}, spec));
+    const expected = await encode(createGifencEncoder({ palette: spec }));
     for (const stage of ['init', sampleAction, 'raw-frame-v1', 'finish']) {
         const abort = new AbortController();
         const reason = new Error('abort at ' + stage);
@@ -291,7 +289,7 @@ test('abort at real Worker request entry closes it once and a fresh export match
         const workerUrl = new URL(entryProbe);
         workerUrl.searchParams.set('block', stage);
         const progress = [];
-        const gif = createGifExporter({ encoder: createSampledGifWorkerEncoder({ workerUrl }, spec),
+        const gif = createGifExporter({ encoder: createGifWorkerEncoder({ workerUrl, palette: spec }),
             signal: abort.signal, onProgress: p => progress.push([p.phase, p.framesEncoded]) });
         let result;
         if (stage === 'finish') { await gif.addFrame(black, 80); result = gif.finish(); }
@@ -306,7 +304,7 @@ test('abort at real Worker request entry closes it once and a fresh export match
         if (stage === sampleAction) assert.deepEqual(worker.transfers, [[sampleAction, 4]]);
         await closed(worker);
         records.use({});
-        const retried = await encode(createSampledGifWorkerEncoder({}, spec));
+        const retried = await encode(createGifWorkerEncoder({ palette: spec }));
         assert.deepEqual(retried, expected);
         await closed(records.latest());
         inspect(retried, [80]);
@@ -324,10 +322,10 @@ test('dispose during local replay ignores a late sample and closes its Worker be
         return value;
     });
     const preAborted = AbortSignal.abort(new Error('pre-aborted'));
-    assert.throws(() => createGifExporter({ encoder: createSampledGifWorkerEncoder({}, spec), signal: preAborted }),
+    assert.throws(() => createGifExporter({ encoder: createGifWorkerEncoder({ palette: spec }), signal: preAborted }),
         error => error === preAborted.reason);
     assert.equal(records.count(), 0);
-    const gif = createGifExporter({ encoder: createSampledGifWorkerEncoder({}, spec) });
+    const gif = createGifExporter({ encoder: createGifWorkerEncoder({ palette: spec }) });
     const pending = gif.addFrame(black, 80);
     await Promise.race([started, pending.then(() => assert.fail('Frame resolved before replay'))]);
     gif.dispose();

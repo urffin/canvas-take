@@ -1,13 +1,11 @@
-import type { GifencOptions } from '../gifenc.js';
 import type { GifEncoderFactory, GifFrame } from '../gif.js';
 import { sampledPalettePreparation, type InternalGifEncoder } from '../gif-internal.js';
 import { activeGifDither } from './gif-dither.js';
 import { collectGifPaletteSample, normalizeGifPaletteSampling, yieldGifPaletteTask } from './gif-palette-sampling.js';
 import { createSampledGifCodec } from './gif-sampled-codec.js';
-import { resolveGifencSettings } from './gifenc-settings.js';
+import type { resolveGifencSettings } from './gifenc-settings.js';
 
-export function createSampledGifencEncoder(options: GifencOptions, sampling: unknown): GifEncoderFactory {
-    const settings = resolveGifencSettings(options);
+export function createSampledGifencEncoder(settings: ReturnType<typeof resolveGifencSettings>, sampling: unknown): GifEncoderFactory {
     const source = normalizeGifPaletteSampling(sampling, settings.maxColors);
     return ({ repeat }) => {
         const abort = new AbortController();

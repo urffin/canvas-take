@@ -199,15 +199,22 @@ try {
 | `repeat` | Default `0`: forever. `-1`: play once. `1..65535`: extra repetitions after the first play |
 | `signal` | Optional AbortSignal; abort rejects pending work and disposes the encoder |
 | `background` | RGB byte tuple, default `[255, 255, 255]`; composites transparency onto an opaque background |
-| Adapter `maxColors` | Maximum palette colors per frame, integer `2..256`, default `256` |
+| Adapter `maxColors` | Maximum colors per palette, integer `2..256`, default `256` |
 | Adapter `quality` | `high` (default, RGB565) or `fast` (RGB444) |
 | Adapter `dither` (since 0.10.0) | `none` (default) or `bayer-4x4` (ordered dithering) |
+| Adapter `palette` | Optional shared palette from a replayable clip. The default is per-frame palettes |
 
 Set `dither: 'bayer-4x4'` in `createGifencEncoder` or `createGifWorkerEncoder` to smooth
 palette-limited gradients. Bayer can add a visible pattern, increase file size and take
 longer. With the Worker adapter, deploy the matching runtime and `gifenc.js`. An unsupported
 Worker rejects explicit Bayer before receiving any frame. The default continues to work
 with older Worker files.
+
+Pass `palette: { mode: 'sampled', source, accentColors }` to either GIF adapter
+to build one palette for the whole GIF. Supply `source.frameCount` and
+`source.readFrame(index, signal)` so the adapter can replay up to four frames.
+Optional RGB triples in `accentColors` reserve exact colors after blending.
+See the [shared palette example and Worker requirements](docs/gif-encoder.md#optional-shared-palette).
 
 `addFrame(canvas, durationMs)` snapshots a 2D HTMLCanvasElement or OffscreenCanvas immediately, then yields before encoding. Await each call before another frame or `finish()`. All frames must have identical positive dimensions (GIF limit 65535 per axis). Durations must be finite and between 10 and 655350 ms; they are rounded to the nearest 10 ms. GIF players may clamp short delays; 50 ms is a practical timeline step. The drawing time and encoding wall time do not affect the GIF duration. The canvas remains caller-owned and unmodified. Tainted canvases fail with the readback error.
 
@@ -218,7 +225,7 @@ pending preparation tasks and releases its owned snapshot without submitting a p
 
 `finish()` requires at least one frame, returns a Blob and releases the encoder. Each exporter produces one GIF. `dispose()` is idempotent, cancels pending work and releases encoder resources. Invalid frame data, changed dimensions and encoder errors make the exporter terminal. Concurrent calls are rejected without cancelling the ongoing operation. State is `ready`, `encoding`, `finished`, `failed`, `aborted` or `disposed`.
 
-The built-in adapter incrementally encodes full frames with individual palettes, retaining compressed output rather than all raw frames. It performs synchronous work per frame on the calling thread, with cancellation serviced between frames. For expensive frames, use the ready-made `/gif/worker` adapter, run with OffscreenCanvas in a Worker or supply an asynchronous Worker adapter; there is no automatic Worker pool. GIF bytes and the final Blob consume memory, so callers should bound dimensions and frame count. File size depends on visual complexity; an 800 px, 6–10 second animation is a target, not a guaranteed 2–3 MB output.
+The built-in adapter incrementally encodes full frames, retaining compressed output rather than all raw frames. It performs synchronous work per frame on the calling thread, with cancellation serviced between frames. For expensive frames, use the ready-made `/gif/worker` adapter, run with OffscreenCanvas in a Worker or supply an asynchronous Worker adapter; there is no automatic Worker pool. GIF bytes and the final Blob consume memory, so callers should bound dimensions and frame count. File size depends on visual complexity; an 800 px, 6–10 second animation is a target, not a guaranteed 2–3 MB output.
 
 ### Worker adapter and progress (0.4.0)
 
