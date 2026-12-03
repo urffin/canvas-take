@@ -6,6 +6,7 @@ import { cpus, release } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { build } from 'esbuild';
 import { NodeModuleWorker } from '../test/fixtures/node-module-worker.mjs';
+import { accents, clips, long, modes, ordered, sampleBytes, sampled, studySettings } from './lib/gif-sampled-study.mjs';
 
 const root = new URL('../', import.meta.url);
 const dir = new URL('benchmark-results/gif-sampled-adapters/', root);
@@ -15,15 +16,8 @@ assert.equal(typeof global.gc, 'function', 'Run with node --expose-gc');
 const args = process.argv.slice(2);
 assert(args.length <= 1 && args.every(arg => arg === '--quick'), 'Use --quick for a smoke run');
 const quick = args.includes('--quick');
-const settings = { timings: quick ? 1 : 5, memory: quick ? 1 : 3, cancels: quick ? 1 : 7, cycles: quick ? 1 : 6 };
-const modes = ['per-frame-sync', 'sampled-sync', 'reference', 'sampled-worker', 'per-frame-worker'];
-const sampled = ['sampled-sync', 'sampled-worker'];
-const long = { label: 'long-scene-cut', scene: 'scene-cut', width: 640, height: 360, count: 96 };
-const cases = quick ? [long] : [
-    ...['flat-text', 'moving-gradient', 'scene-cut', 'same-blue'].map(scene => ({ label: scene, scene, width: 320, height: 180, count: 16 })),
-    long
-];
-const accents = [[242, 245, 249], [98, 212, 185], [173, 194, 215], [249, 218, 112]];
+const settings = studySettings(quick);
+const cases = quick ? [long] : clips;
 const report = { status: 'running', commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
     packageVersion: JSON.parse(await readFile(new URL('package.json', root), 'utf8')).version,
     node: process.version, cpu: cpus()[0].model.trim(), os: release(), cases, modes, settings, quick,
@@ -73,7 +67,6 @@ async function run(clip, mode, options = {}) {
     return row;
 }
 const save = () => writeFile(file, JSON.stringify(report, null, 2) + '\n');
-const ordered = (list, round) => round % 2 ? [...list].reverse() : list;
 async function verifyHash(clip, mode, row) {
     const output = await bench.output();
     const key = clip.label + '/' + (mode.startsWith('per-frame') ? 'per-frame' : 'sampled');
@@ -132,8 +125,8 @@ try {
             bench.release();
             const after = await profileCheckpoint();
             const withPalette = !mode.startsWith('per-frame');
-            assert.deepEqual(row.stats.sampleAllocations, withPalette ? [65536] : []);
-            assert.deepEqual(row.stats.sampleTransfers, mode === 'sampled-worker' ? [65536] : []);
+            assert.deepEqual(row.stats.sampleAllocations, withPalette ? [sampleBytes] : []);
+            assert.deepEqual(row.stats.sampleTransfers, mode === 'sampled-worker' ? [sampleBytes] : []);
             report.memory.push({ label: clip.label, mode, round, before, samples, held, after, refs: refs[0], stats: row.stats,
                 peakDeltaBytes: Math.max(before.rss, held.rss, ...samples) - before.rss });
         }

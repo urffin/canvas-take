@@ -308,9 +308,9 @@ Run `npm run build` and then
 written under `benchmark-results/gif-sampled-adapters/`. The full run used
 Node 22.17.0 on Windows 10.0.19045 with an AMD FX-8350. It exercises built
 adapters with actual Node Worker threads and structured-clone transfers.
-The benchmark Canvas test double replays fixed RGBA pixels. Browser
-profiling timed out before the measurements, so the numbers below are
-specific to Node and this Canvas test double.
+The benchmark Canvas test double replays fixed RGBA pixels. The initial
+browser attempt timed out. The following numbers describe the Node study.
+The completed browser study appears below.
 
 The 125 timings are five paired rounds across the five clips and five
 settings after warmup. All modes use high quality, a 64-color limit, and
@@ -381,3 +381,78 @@ In the repeated 96-frame Node check, finished sampled exporters previously
 accounted for 828,320 bytes each in `arrayBuffers`. After the fix, held
 exporters recorded zero bytes above baseline after GC. The 96-frame GIF
 hashes matched the earlier run for both palette modes.
+
+## Browser measurements (G8, 2026-12-03)
+
+Run `npm run build` and `node scripts/benchmark-gif-sampled-browser.mjs`.
+Use `--quick` to check the setup on the long clip. The complete result is
+`benchmark-results/gif-sampled-adapters/browser-2026-12-02T23-42-42-943Z.json`.
+The run used CanvasTake 0.11.0 at `fa1d314`, Chromium 156.0.8078.4 and
+Firefox 157.0 in headless mode, on Windows 10.0.19045 with an AMD FX-8350.
+
+Both browsers used real 2D canvases and dedicated Workers. They replayed the
+same RGBA fixtures and adapter settings as the Node study. Each of the 125
+timings per browser used a warmed-up case. The five paired rounds alternated
+mode order. Timing includes adapter startup, replay and palette preparation,
+frame capture and encoding, and finish. The timing metric excludes live
+fixture drawing, output hashing, forced GC, and memory profiling. Both
+browsers reproduced all ten GIF hashes from the Node run, including the
+exact RGB mapper controls.
+
+| Browser | Clip | Per-frame sync | Sampled sync | Exact reference | Sampled Worker | Per-frame Worker | Paired sampled Worker vs sampled sync |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium | Flat text | 113 ms | 205 ms | 221 ms | 146 ms | 106 ms | −27.8% (−30.0% to −18.7%) |
+| Chromium | Moving gradient | 442 ms | 303 ms | 327 ms | 270 ms | 485 ms | −12.6% (−17.2% to +27.9%) |
+| Chromium | Scene cut | 260 ms | 235 ms | 259 ms | 212 ms | 282 ms | −9.7% (−14.4% to −6.6%) |
+| Chromium | Shared-blue stress | 114 ms | 225 ms | 229 ms | 211 ms | 161 ms | −13.2% (−16.8% to +0.5%) |
+| Chromium | Scene cut, 96 frames | 2,931 ms | 1,827 ms | 2,139 ms | 1,389 ms | 2,760 ms | −21.1% (−24.1% to −7.8%) |
+| Firefox | Flat text | 140 ms | 193 ms | 196 ms | 161 ms | 127 ms | −16.7% (−24.9% to −10.9%) |
+| Firefox | Moving gradient | 704 ms | 352 ms | 353 ms | 343 ms | 735 ms | −2.7% (−6.5% to −0.3%) |
+| Firefox | Scene cut | 391 ms | 252 ms | 264 ms | 229 ms | 389 ms | −9.3% (−15.5% to −7.1%) |
+| Firefox | Shared-blue stress | 143 ms | 207 ms | 206 ms | 185 ms | 141 ms | −10.6% (−18.2% to −5.4%) |
+| Firefox | Scene cut, 96 frames | 3,981 ms | 1,729 ms | 1,869 ms | 1,358 ms | 3,719 ms | −21.9% (−22.4% to −15.9%) |
+
+The first four clips contain 16 frames at 320×180. The long clip contains
+96 frames at 640×360. The table shows medians and the last column shows
+the median paired change with its observed range. On the long clip
+sampled sync saved 40.1% in Chromium (37.5–42.6%) and 56.6% in Firefox
+(56.0–56.6%) against per-frame sync. Sampled Worker saved 46.3% in Chromium
+(43.5–50.9%) and 63.5% in Firefox (61.6–63.7%) against per-frame Worker.
+The sampled GIF was 828,320 bytes and the per-frame GIF was 1,094,829
+bytes. Both flat text and the shared-blue stress clip took longer with the
+sampled palette in the paired medians for both adapters and engines.
+
+Chromium recorded 75 separate process-memory profiles with CDP. The table
+shows the median sampled rise in summed private footprint from each
+post-GC baseline, across three repeats. The driver requested between one
+and 13 dumps per profiled export (median one). These are
+sampled peaks on this machine. A short-lived allocation can fall between
+dumps. The sampled rise includes browser processes and Worker memory.
+
+| Clip | Per-frame sync | Sampled sync | Exact reference | Sampled Worker | Per-frame Worker |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Flat text | 5.3 MiB | 2.2 MiB | 2.2 MiB | 2.5 MiB | 2.1 MiB |
+| Moving gradient | 11.2 MiB | 7.3 MiB | 10.4 MiB | 6.3 MiB | 20.5 MiB |
+| Scene cut | 3.9 MiB | 7.1 MiB | 8.5 MiB | 2.3 MiB | 1.9 MiB |
+| Shared-blue stress | 4.6 MiB | 2.1 MiB | 2.0 MiB | 4.4 MiB | 2.6 MiB |
+| Scene cut, 96 frames | 22.5 MiB | 18.7 MiB | 17.4 MiB | 85.2 MiB | 108.2 MiB |
+
+On the long clip the sampled sync range was 16.9–19.0 MiB and the
+sampled Worker range was 84.3–88.9 MiB. The backing-storage calibration
+detected the 16 MiB control and returned to baseline when it was released.
+All memory dumps succeeded. Each sampled case allocated one 65,536-byte
+sample. The sampled Worker transferred it once and detached the transfer
+buffers.
+
+Both browsers checked six successful and six aborted exports per sampled
+adapter while retaining their terminal exporter objects. After GC the
+sample, frame readbacks, transfer buffers, and Blob weak references had
+cleared. Chromium's backing-storage delta was zero at every held-handle
+checkpoint in those cycles. All 188 native Workers closed, counting warmups
+and measured lanes.
+
+There were seven cancellation trials per sampled adapter per browser on
+the first replay read. The median time from abort delivery to rejection
+was 0.145 ms for both adapters in Chromium and 0.20/0.30 ms for sync/Worker
+in Firefox. The driver verified the original abort reason, empty output,
+and absence of extra progress after a late replay callback.
