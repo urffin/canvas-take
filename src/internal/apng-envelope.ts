@@ -1,9 +1,5 @@
 // Container envelope only; pixel decompression/round-trip verification belongs to codec tests.
-const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
-    let crc = n;
-    for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
-    return crc >>> 0;
-});
+import { crcTable } from './crc32.js';
 function invalid(detail: string): never { throw new TypeError('Invalid APNG container: ' + detail); }
 export async function validateApngEnvelope(bytes: Uint8Array<ArrayBuffer>, expected: {
     readonly width: number; readonly height: number; readonly plays: number; readonly durations: readonly number[];

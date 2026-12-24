@@ -32,8 +32,9 @@ for await (const frame of frames) {
 The application supplies the canvas, drawing code, save function and signal.
 The save function can accept the Blob directly or call `await blob.arrayBuffer()`
 for a byte-oriented consumer. It decides where files go and how to name them.
-Keep timing alongside the files if a downstream tool requires it. No archive,
-filesystem access or FFmpeg dependency is required.
+Keep timing alongside the files if a downstream tool requires it. To write
+one archive with optional timing metadata, pass a fresh sequence to
+[`writePngZip`](../png-zip/README.md).
 
 ## Reuse one scene across formats
 

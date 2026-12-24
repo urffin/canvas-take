@@ -23,11 +23,18 @@
     "docs/apng-export.md",
     "docs/webp-export.md",
     "docs/png-sequence",
+    "docs/png-zip/README.md",
+    "docs/png-zip/example.ts",
     "examples/png.html",
     "examples/webp.html",
     "docs/drafts"
   ],
   "exports": {
+    "./zip": {
+      "types": "./dist/zip.d.ts",
+      "import": "./dist/zip.js",
+      "default": "./dist/zip.js"
+    },
     "./timeline": {
       "types": "./dist/timeline.d.ts",
       "import": "./dist/timeline.js",

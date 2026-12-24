@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `writePngZip` in `/zip` to stream numbered PNGs to a Web WritableStream with optional timeline metadata, ZIP64, progress, cancellation and output limits.
+
 ## 0.13.0
 
 - Add `createPngSequence` in `/png`. Request one transparent PNG at a time from an HTMLCanvasElement or OffscreenCanvas and stop with `break` or an AbortSignal.

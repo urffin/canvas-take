@@ -46,6 +46,26 @@ await renderTimeline(scene, { format: 'gif', exporter: gifExporter });
 // Завершите экспорт и освободите ресурсы экспортёра обычным способом.
 ```
 
+## Потоковый экспорт PNG в ZIP
+
+В сборке из исходников после 0.13.0 доступен [экспорт в ZIP](../docs/png-zip/README.md).
+Для сцены из предыдущего примера создайте новую последовательность и передайте
+поток записи файла или отправки на сервер.
+
+```js
+import { writePngZip } from '@grundyjs/canvas-take/zip';
+
+const frames = createPngSequence({ ...scene, signal });
+const result = await writePngZip(frames, await fileHandle.createWritable(), {
+    signal, expectedFrames: scene.frameCount, includeTimeline: true,
+});
+```
+
+Каждый PNG записывается без изменений. Библиотека хранит текущий кадр,
+небольшие буферы и служебные данные, объём которых растёт с числом кадров.
+После успешной записи поток закрывается. При ошибке на сервере могут остаться
+уже отправленные данные.
+
 ## Запись canvas
 
 ```js

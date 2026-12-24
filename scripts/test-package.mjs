@@ -16,9 +16,10 @@ const run = (args, cwd) => execFileSync(process.execPath, [npm, ...args], {
 });
 try {
     const [packed] = JSON.parse(run(['pack', '--json', '--pack-destination', workspace], root));
-    for (const path of ['dist/png.js', 'dist/png.d.ts', 'dist/timeline.js', 'dist/timeline.d.ts',
+    for (const path of ['dist/zip.js', 'dist/zip.d.ts', 'docs/png-zip/README.md', 'docs/png-zip/example.ts',
+        'dist/png.js', 'dist/png.d.ts', 'dist/timeline.js', 'dist/timeline.d.ts',
         'docs/png-sequence/README.md', 'docs/png-sequence/example.ts', 'examples/png.html']) {
-        assert.ok(packed.files.some(file => file.path === path), 'Missing PNG/timeline file: ' + path);
+        assert.ok(packed.files.some(file => file.path === path), 'Missing PNG/timeline/ZIP file: ' + path);
     }
     assert.equal(packed.filename, packed.filename.split(/[\\/]/).at(-1));
     for (const required of ['dist/index.js', 'dist/index.d.ts', 'dist/gif.js', 'dist/gif.d.ts', 'dist/gifenc.js', 'dist/gifenc.d.ts', 'dist/gifenc-LICENSE.txt', 'dist/gif-worker.js', 'dist/gif-worker.d.ts', 'dist/gif-worker-runtime.js', 'docs/gif-encoder.md', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
@@ -69,9 +70,13 @@ try {
     await copyFile(join(root, 'test/fixtures/video-public-types.ts'), join(workspace, 'video-public-types.ts'));
     await copyFile(join(workspace, 'node_modules/@grundyjs/canvas-take/docs/png-sequence/example.ts'),
         join(workspace, 'png-example.ts'));
+    await copyFile(join(workspace, 'node_modules/@grundyjs/canvas-take/docs/png-zip/example.ts'),
+        join(workspace, 'zip-example.ts'));
+    await copyFile(join(root, 'docs/png-zip/contract.test.ts'), join(workspace, 'zip-contract.ts'));
     await copyFile(join(root, 'test/fixtures/video-public-node.mjs'), join(workspace, 'video-public-node.mjs'));
     await writeFile(join(workspace, 'consumer.ts'), `
 import { createPngSequence, type PngFrame, type PngSequence } from '@grundyjs/canvas-take/png';
+import { writePngZip } from '@grundyjs/canvas-take/zip';
 import { createFrameTimeline, renderTimeline, type FrameSource } from '@grundyjs/canvas-take/timeline';
 const pixel = { width: 1, height: 1, getContext: () => ({ getImageData: () => ({
     data: new Uint8ClampedArray([0,0,0,255])
@@ -82,6 +87,11 @@ const first = await sequence.next();
 if (first.done) throw Error('Missing PNG frame');
 const image: PngFrame = first.value;
 if (image.durationUs !== createFrameTimeline(scene).durationUs || !(await sequence.next()).done) throw Error('PNG timing');
+const fixture = new Blob([new Uint8Array([137,80,78,71,13,10,26,10])], {type:'image/png'});
+async function* zipInput() { yield { ...image, blob: fixture }; }
+let zipBytes = 0;
+const zip = await writePngZip(zipInput(), new WritableStream({ write(b) { zipBytes += b.length; } }));
+if (zip.framesWritten !== 1 || zip.bytesWritten !== zipBytes || zipBytes <= fixture.size) throw Error('ZIP output');
 function checkImageTargets(gifTarget: import('@grundyjs/canvas-take/gif').GifExporter, apngTarget: ApngExporter, webpTarget: WebpExporter) {
     void renderTimeline(scene, { format: 'gif', exporter: gifTarget });
     void renderTimeline(scene, { format: 'apng', exporter: apngTarget });
@@ -218,7 +228,8 @@ void record;
 `);
     await writeFile(join(workspace, 'tsconfig.json'), JSON.stringify({
         compilerOptions: { target: 'ES2022', module: 'NodeNext', strict: true,
-            exactOptionalPropertyTypes: true, types: [], outDir: 'output' }, files: ['consumer.ts','video-public-types.ts','png-example.ts']
+            exactOptionalPropertyTypes: true, types: [], outDir: 'output' },
+        files: ['consumer.ts','video-public-types.ts','png-example.ts','zip-example.ts','zip-contract.ts']
     }));
     execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(workspace, 'tsconfig.json')], { stdio: 'inherit' });
     execFileSync(process.execPath, [join(workspace, 'output/consumer.js')], { cwd: workspace, stdio: 'inherit' });

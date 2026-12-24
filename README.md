@@ -39,6 +39,24 @@ await renderTimeline(scene, { format: 'gif', exporter: gifExporter });
 // Finish and dispose of the exporter as usual.
 ```
 
+## Stream PNG frames to ZIP
+
+The source build after 0.13.0 includes [ZIP export](docs/png-zip/README.md).
+Reuse the scene above. Supply a fresh writable file or upload stream.
+
+```js
+import { writePngZip } from '@grundyjs/canvas-take/zip';
+
+const frames = createPngSequence({ ...scene, signal });
+const result = await writePngZip(frames, await fileHandle.createWritable(), {
+    signal, expectedFrames: scene.frameCount, includeTimeline: true,
+});
+```
+
+The writer closes the stream on success. Each PNG is stored unchanged.
+Only one image and the growing directory and timing metadata need to be held
+by the writer. A failed transfer can leave partial output on a remote sink.
+
 ## Record a canvas
 
 ```js
