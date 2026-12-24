@@ -21,6 +21,31 @@
 npm install @grundyjs/canvas-take
 ```
 
+## Кадры PNG и общая шкала времени
+
+В сборке из исходников после 0.12.0 одну функцию отрисовки можно использовать
+для всех офлайн-форматов. [Руководство](../docs/png-sequence/README.md) и
+[пример с предпросмотром](../examples/png.html) показывают работу с PNG.
+
+```js
+import { createPngSequence } from '@grundyjs/canvas-take/png';
+import { renderTimeline } from '@grundyjs/canvas-take/timeline';
+
+const scene = {
+    fps: 30, frameCount: 60,
+    render({ timestampUs }) {
+        drawAt(canvas, timestampUs / 1e6);
+        return canvas;
+    },
+};
+for await (const { index, blob } of createPngSequence(scene)) {
+    await save(index, blob); // Следующий кадр будет запрошен после записи.
+}
+// Ту же сцену можно передать экспортёру GIF, APNG, WebP, MP4 или WebM.
+await renderTimeline(scene, { format: 'gif', exporter: gifExporter });
+// Завершите экспорт и освободите ресурсы экспортёра обычным способом.
+```
+
 ## Запись canvas
 
 ```js

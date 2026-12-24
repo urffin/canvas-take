@@ -15,6 +15,8 @@ const routes = new Map([
     ['/fixtures/gif-result-retention.mjs', new URL('../fixtures/gif-result-retention.mjs', import.meta.url)],
     ['/apng-helper.js', new URL('./helpers/apng.mjs', import.meta.url)],
     ['/examples/apng.html', new URL('../../examples/apng.html', import.meta.url)],
+    ['/examples/png.html', new URL('../../examples/png.html', import.meta.url)],
+    ...['png.js', 'timeline.js'].map(name => ['/dist/' + name, new URL(name, dist)]),
     ['/custom-apng-worker.js', new URL('apng-worker-runtime.js', dist)],
     ...['apng.js', 'apng-worker.js', 'apng-worker-runtime.js'].map(name => ['/dist/' + name, new URL(name, dist)]),
     ['/examples/gif.html', new URL('../../examples/gif.html', import.meta.url)],

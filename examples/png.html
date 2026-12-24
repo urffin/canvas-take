@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PNG sequence · CanvasTake</title>
+<style>
+  body { margin: 6vh auto; width: min(90%, 640px); color: #162937; font: 16px/1.5 system-ui; }
+  h1 { margin: .25em 0; letter-spacing: -.04em; }
+  canvas { width: 100%; background: repeating-conic-gradient(#edf2f7 0 25%, #f9fbfc 0 50%) 0 0/24px 24px; border-radius: 12px; }
+  button, a { display: inline-block; font: inherit; font-weight: 600; padding: .6em 1em; }
+  button { border: 0; background: #194654; border-radius: .5em; color: white; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  a { color: #194654; }
+  [hidden] { display: none; }
+  progress { display: block; width: 100%; margin-top: 16px; accent-color: #087c70; }
+  output { display: block; margin: 8px 0 18px; font-variant-numeric: tabular-nums; }
+</style>
+<main>
+  <strong>CanvasTake / 24 fps</strong>
+  <h1>PNG sequence</h1>
+  <p>Render 48 transparent frames. Each image is decoded for preview before the next is requested.
+    Only the most recent PNG is kept for download.</p>
+  <canvas width="640" height="320" aria-label="Frame preview"></canvas>
+  <progress max="48" value="0" aria-label="Decoded frames"></progress>
+  <output role="status">Ready</output>
+  <button id="start">Render frames</button>
+  <button id="cancel" disabled>Cancel</button>
+  <a hidden>Download PNG</a>
+</main>
+<script type="module">
+import { createPngSequence } from '../dist/png.js';
+
+const preview = document.querySelector('canvas');
+const output = document.querySelector('output');
+const progress = document.querySelector('progress');
+const link = document.querySelector('a');
+const start = document.querySelector('#start');
+const cancel = document.querySelector('#cancel');
+const source = document.createElement('canvas');
+source.width = preview.width;
+source.height = preview.height;
+const ctx = source.getContext('2d');
+const view = preview.getContext('2d');
+
+function render({ timestampUs }) {
+    const t = Math.PI * timestampUs / 1e6;
+    ctx.clearRect(0, 0, 640, 320);
+    for (let i = 23; i >= 0; --i) {
+        const a = t - i * .085;
+        ctx.beginPath();
+        ctx.arc(320 + 225 * Math.cos(a), 160 + 92 * Math.sin(2 * a), 34 - i, 0, Math.PI * 2);
+        ctx.fillStyle = i ? 'rgba(0, 132, 133, ' + (1 - i / 24) + ')' : '#ff7148';
+        ctx.fill();
+    }
+    return source;
+}
+function clearDownload() {
+    if (link.hasAttribute('href')) URL.revokeObjectURL(link.href);
+    link.removeAttribute('href');
+    link.hidden = true;
+}
+
+view.drawImage(render({ timestampUs: 500000 }), 0, 0);
+start.onclick = async () => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    cancel.onclick = () => controller.abort();
+    start.disabled = true;
+    cancel.disabled = false;
+    progress.value = 0;
+    clearDownload();
+    try {
+        const frames = createPngSequence({ fps: 24, frameCount: progress.max, render, signal });
+        for await (const { index, blob } of frames) {
+            const image = await createImageBitmap(blob);
+            try {
+                signal.throwIfAborted();
+                view.clearRect(0, 0, 640, 320);
+                view.drawImage(image, 0, 0);
+            } finally { image.close(); }
+            clearDownload();
+            link.href = URL.createObjectURL(blob);
+            link.download = 'frame-' + String(index).padStart(6, '0') + '.png';
+            progress.value = index + 1;
+            output.value = progress.value + ' / ' + progress.max + ' frames';
+            await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        signal.throwIfAborted();
+        output.value = '48 frames decoded · 2 seconds';
+    } catch (error) {
+        output.value = signal.aborted ? 'Cancelled' : error.message;
+    } finally {
+        cancel.disabled = true;
+        cancel.onclick = null;
+        start.disabled = false;
+        link.hidden = !link.hasAttribute('href');
+    }
+};
+</script>
+</html>

@@ -22,10 +22,22 @@
     "docs/offline-webm.md",
     "docs/apng-export.md",
     "docs/webp-export.md",
+    "docs/png-sequence",
+    "examples/png.html",
     "examples/webp.html",
     "docs/drafts"
   ],
   "exports": {
+    "./timeline": {
+      "types": "./dist/timeline.d.ts",
+      "import": "./dist/timeline.js",
+      "default": "./dist/timeline.js"
+    },
+    "./png": {
+      "types": "./dist/png.d.ts",
+      "import": "./dist/png.js",
+      "default": "./dist/png.js"
+    },
     "./webp": {
       "types": "./dist/webp.d.ts",
       "import": "./dist/webp.js",

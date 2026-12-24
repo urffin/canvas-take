@@ -16,6 +16,10 @@ const run = (args, cwd) => execFileSync(process.execPath, [npm, ...args], {
 });
 try {
     const [packed] = JSON.parse(run(['pack', '--json', '--pack-destination', workspace], root));
+    for (const path of ['dist/png.js', 'dist/png.d.ts', 'dist/timeline.js', 'dist/timeline.d.ts',
+        'docs/png-sequence/README.md', 'docs/png-sequence/example.ts', 'examples/png.html']) {
+        assert.ok(packed.files.some(file => file.path === path), 'Missing PNG/timeline file: ' + path);
+    }
     assert.equal(packed.filename, packed.filename.split(/[\\/]/).at(-1));
     for (const required of ['dist/index.js', 'dist/index.d.ts', 'dist/gif.js', 'dist/gif.d.ts', 'dist/gifenc.js', 'dist/gifenc.d.ts', 'dist/gifenc-LICENSE.txt', 'dist/gif-worker.js', 'dist/gif-worker.d.ts', 'dist/gif-worker-runtime.js', 'docs/gif-encoder.md', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
         assert.ok(packed.files.some(file => file.path === required), `Missing ${required}`);
@@ -63,8 +67,29 @@ try {
     assert.ok(muxerMap.sourcesContent.every(source => typeof source === 'string' && source.length > 0), 'Missing bundled MPL source text');
     for (const file of ['dist/video-aac.js','dist/video-aac.d.ts','dist/video-aac-worker.js','dist/video-aac-worker.js.map','dist/aac-PROVENANCE.md','dist/aac-licenses/MPL-2.0.txt','dist/aac-licenses/COPYING.LGPLv2.1','dist/aac-licenses/bridge.c','docs/offline-aac.md']) assert.ok(packed.files.some(entry=>entry.path===file),'Missing AAC file: '+file);
     await copyFile(join(root, 'test/fixtures/video-public-types.ts'), join(workspace, 'video-public-types.ts'));
+    await copyFile(join(workspace, 'node_modules/@grundyjs/canvas-take/docs/png-sequence/example.ts'),
+        join(workspace, 'png-example.ts'));
     await copyFile(join(root, 'test/fixtures/video-public-node.mjs'), join(workspace, 'video-public-node.mjs'));
     await writeFile(join(workspace, 'consumer.ts'), `
+import { createPngSequence, type PngFrame, type PngSequence } from '@grundyjs/canvas-take/png';
+import { createFrameTimeline, renderTimeline, type FrameSource } from '@grundyjs/canvas-take/timeline';
+const pixel = { width: 1, height: 1, getContext: () => ({ getImageData: () => ({
+    data: new Uint8ClampedArray([0,0,0,255])
+}) }), convertToBlob: async () => new Blob(['fixture'], {type: 'image/png'}) } as unknown as OffscreenCanvas;
+const scene: FrameSource = { fps: 1000, frameCount: 1, render: () => pixel };
+const sequence: PngSequence = createPngSequence(scene);
+const first = await sequence.next();
+if (first.done) throw Error('Missing PNG frame');
+const image: PngFrame = first.value;
+if (image.durationUs !== createFrameTimeline(scene).durationUs || !(await sequence.next()).done) throw Error('PNG timing');
+function checkImageTargets(gifTarget: import('@grundyjs/canvas-take/gif').GifExporter, apngTarget: ApngExporter, webpTarget: WebpExporter) {
+    void renderTimeline(scene, { format: 'gif', exporter: gifTarget });
+    void renderTimeline(scene, { format: 'apng', exporter: apngTarget });
+    void renderTimeline(scene, { format: 'webp', exporter: webpTarget });
+    // @ts-expect-error A millisecond exporter cannot accept video timings.
+    void renderTimeline(scene, { format: 'webm', exporter: gifTarget });
+}
+void checkImageTargets;
 import { createApngExporter, type ApngExportOptions, type ApngExporter } from '@grundyjs/canvas-take/apng';
 for (const path of ['/internal/webp-controller.js', '/internal/webp-worker.js', '/internal/video-external.js', '/internal/video-external-types.js', '/internal/video-external-mp4.js', '/internal/video-external-webm.js', '/internal/video-external-target.js', '/internal/video-file-node.mjs', '/internal/video-file-node.d.mts', '/internal/video-browser-catalog.js', '/internal/video-browser-catalog.d.ts', '/internal/video-browser-results.js', '/internal/video-browser-results.d.ts', '/internal/video-browser-results-types.js', '/internal/video-browser-results-types.d.ts', '/internal/video-browser-results-ports.js', '/internal/video-browser-results-ports.d.ts', '/internal/video-browser-results-native.js', '/internal/video-browser-results-native.d.ts']) {
     try { await import('@grundyjs/canvas-take' + path); throw new Error('Private implementation unexpectedly exported'); }
@@ -176,7 +201,7 @@ const offlineOptions: OfflineVideoOptions = {
         create() { return { async write() {}, async finalize() { return new Blob(['test'], { type: 'video/x-test' }); }, dispose() { disposed++; } }; } }
 };
 const offline = await createOfflineVideoExporter(offlineOptions);
-await offline.addFrame({ width: 1, height: 1, getContext: () => ({ getImageData: () => ({ data: new Uint8ClampedArray([0,0,0,255]) }) }) } as unknown as HTMLCanvasElement, { timestampUs: 0, durationUs: 1000 });
+await renderTimeline(scene, { format: 'mp4', exporter: offline });
 const offlineResult = await offline.finish(); offline.dispose();
 if (offlineResult.durationUs !== 1000 || offlineResult.videoFrames !== 1 || disposed !== 2) throw new Error('Invalid offline packed result');
 const options: RecorderOptions = { fps: 30, audioTracks: [] as readonly MediaStreamTrack[], mimeType: 'video/mp4;codecs=avc1,mp4a.40.2', maxDurationMs: 30000 };
@@ -193,7 +218,7 @@ void record;
 `);
     await writeFile(join(workspace, 'tsconfig.json'), JSON.stringify({
         compilerOptions: { target: 'ES2022', module: 'NodeNext', strict: true,
-            exactOptionalPropertyTypes: true, types: [], outDir: 'output' }, files: ['consumer.ts','video-public-types.ts']
+            exactOptionalPropertyTypes: true, types: [], outDir: 'output' }, files: ['consumer.ts','video-public-types.ts','png-example.ts']
     }));
     execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(workspace, 'tsconfig.json')], { stdio: 'inherit' });
     execFileSync(process.execPath, [join(workspace, 'output/consumer.js')], { cwd: workspace, stdio: 'inherit' });

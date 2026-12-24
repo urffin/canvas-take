@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add `/png` for on-demand PNG sequences from HTML and offscreen canvases.
+- Add `/timeline` for fixed-rate frame timing and sequential rendering into offline video and animation exporters.
+
 ## 0.12.0
 
 - Add optional `mapping: 'stable'` to sampled GIF palettes in both adapters. Unchanged composited pixels keep their color at the same coordinates, including with 4×4 Bayer dithering.

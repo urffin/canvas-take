@@ -14,6 +14,31 @@ Independent TypeScript library for HTML canvas recording with audio and offline 
 npm install @grundyjs/canvas-take
 ```
 
+## PNG frames and shared timing
+
+In the source build after 0.12.0, use one renderer across offline formats.
+The [PNG and timeline guide](docs/png-sequence/README.md) covers timing,
+cancellation, and the [interactive preview](examples/png.html).
+
+```js
+import { createPngSequence } from '@grundyjs/canvas-take/png';
+import { renderTimeline } from '@grundyjs/canvas-take/timeline';
+
+const scene = {
+    fps: 30, frameCount: 60,
+    render({ timestampUs }) {
+        drawAt(canvas, timestampUs / 1e6);
+        return canvas;
+    },
+};
+for await (const { index, blob } of createPngSequence(scene)) {
+    await save(index, blob); // The next drawing waits for this write.
+}
+// Alternatively, feed a configured GIF, APNG, WebP, MP4 or WebM exporter.
+await renderTimeline(scene, { format: 'gif', exporter: gifExporter });
+// Finish and dispose of the exporter as usual.
+```
+
 ## Record a canvas
 
 ```js
