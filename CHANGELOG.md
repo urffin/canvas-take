@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
-- Add `writePngZip` in `/zip` to stream numbered PNGs to a Web WritableStream with optional timeline metadata, ZIP64, progress, cancellation and output limits.
+- Add `writePngZip` in `/zip` to stream numbered PNG files to a `WritableStream`. The writer preserves the original PNG bytes and waits for each write before requesting the next image.
+- Optionally include `timeline.json` with frame names, dimensions and microsecond timing. The writer supports automatic ZIP64, progress, cancellation and limits on frame count and archive size.
 
 ## 0.13.0
 

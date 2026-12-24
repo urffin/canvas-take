@@ -41,7 +41,7 @@ await renderTimeline(scene, { format: 'gif', exporter: gifExporter });
 
 ## Stream PNG frames to ZIP
 
-The source build after 0.13.0 includes [ZIP export](docs/png-zip/README.md).
+Since 0.14.0, you can [stream PNGs to ZIP](docs/png-zip/README.md).
 Reuse the scene above. Supply a fresh writable file or upload stream.
 
 ```js

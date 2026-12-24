@@ -1,6 +1,6 @@
 # Streaming a PNG sequence to ZIP
 
-The `/zip` entry is available in the source build after 0.13.0.
+CanvasTake 0.14.0 introduces `writePngZip` in `@grundyjs/canvas-take/zip`.
 [Examples](example.ts) · [PNG sequences](../png-sequence/README.md)
 
 ## Save a sequence
