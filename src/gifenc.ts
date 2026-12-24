@@ -4,13 +4,15 @@ import { applyBayerPalette } from './internal/gif-bayer.js';
 import { activeGifDither } from './internal/gif-dither.js';
 import { resolveGifencSettings } from './internal/gifenc-settings.js';
 import { normalizeGifAccentColors } from './internal/gif-palette-sampling.js';
-import { readGifPrivateOption, sampledPaletteCodecRequest } from './internal/gif-palette-protocol.js';
+import { readGifPrivateOption, sampledPaletteCodecRequest, stablePaletteCodecRequest } from './internal/gif-palette-protocol.js';
 import { createSampledGifCodec } from './internal/gif-sampled-codec.js';
 import { createSampledGifencEncoder } from './internal/gif-sampled-encoder.js';
 
 /** Build one color palette from selected frames of a replayable clip. */
 export interface GifSampledPaletteOptions {
     readonly mode: 'sampled';
+    /** Stable maps identical composited colors at the same coordinates consistently across frames. Default: 'default'. */
+    readonly mapping?: 'default' | 'stable';
     readonly source: {
         /** Positive safe integer used to select up to four representative frame indices. */
         readonly frameCount: number;
@@ -36,10 +38,11 @@ export interface GifencOptions {
 export function createGifencEncoder(options: GifencOptions = {}): GifEncoderFactory {
     const settings = resolveGifencSettings(options);
     const { maxColors, format, dither } = settings;
-    const request = readGifPrivateOption(options, sampledPaletteCodecRequest);
+    const stableRequest = readGifPrivateOption(options, stablePaletteCodecRequest);
+    const request = stableRequest ?? readGifPrivateOption(options, sampledPaletteCodecRequest);
     if (request) {
         const accents = normalizeGifAccentColors(request.value, maxColors);
-        return ({ repeat }) => createSampledGifCodec(repeat, settings, accents).encoder;
+        return ({ repeat }) => createSampledGifCodec(repeat, settings, accents, !!stableRequest).encoder;
     }
     const { palette } = options;
     if (palette !== undefined) return createSampledGifencEncoder(settings, palette);

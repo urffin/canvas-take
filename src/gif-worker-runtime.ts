@@ -5,7 +5,7 @@ import { blendRange } from './internal/rgba.js';
 import { validateRawFrame } from './gif-internal.js';
 import { activeGifDither } from './internal/gif-dither.js';
 import { sampledPaletteAction, sampledPaletteCodecRequest, sampledPaletteInstall, sampledPaletteMode,
-    unsupportedSampledPalette } from './internal/gif-palette-protocol.js';
+    stablePaletteCodecRequest, stablePaletteMode, unsupportedSampledPalette } from './internal/gif-palette-protocol.js';
 
 const scope = globalThis as unknown as {
     onmessage: (event: MessageEvent) => void;
@@ -23,12 +23,14 @@ scope.onmessage = event => {
         if (action === 'init') {
             if (encoder) throw new Error('GIF Worker already initialized');
             const options = value as GifencOptions & { repeat: number; paletteMode?: unknown; accentColors?: unknown };
-            const sampled = options.paletteMode === sampledPaletteMode;
+            const stable = options.paletteMode === stablePaletteMode;
+            const sampled = stable || options.paletteMode === sampledPaletteMode;
             if (options.paletteMode !== undefined && !sampled) {
                 errorCode = unsupportedSampledPalette;
                 throw new Error('GIF Worker does not support the requested palette mode');
             }
-            const codecOptions = sampled ? { ...options, [sampledPaletteCodecRequest]: options.accentColors } : options;
+            const request = stable ? stablePaletteCodecRequest : sampledPaletteCodecRequest;
+            const codecOptions = sampled ? { ...options, [request]: options.accentColors } : options;
             encoder = createGifencEncoder(codecOptions)({ repeat: options.repeat });
             if (sampled) {
                 const install = Object.getOwnPropertyDescriptor(encoder, sampledPaletteInstall)?.value;
@@ -44,7 +46,7 @@ scope.onmessage = event => {
             }
             scope.postMessage({ id, rawPreparationVersion: 1,
                 ...(options.dither === 'bayer-4x4' ? { activeDither: options.dither } : {}),
-                ...(sampled ? { activePalette: sampledPaletteMode } : {}) });
+                ...(sampled ? { activePalette: options.paletteMode } : {}) });
             return;
         }
         if (!encoder) throw new Error('GIF Worker is not initialized');

@@ -1,6 +1,6 @@
 import { GIFEncoder, applyPalette } from 'gifenc';
 import type { GifFrame } from '../gif.js';
-import { applyBayerPalette } from './gif-bayer.js';
+import { applyBayerPalette, createStablePaletteMapper } from './gif-bayer.js';
 import { activeGifDither } from './gif-dither.js';
 import { maxGifPaletteSampleBytes, type GifPaletteRgb } from './gif-palette-sampling.js';
 import { sampledPaletteInstall } from './gif-palette-protocol.js';
@@ -8,10 +8,11 @@ import { buildSampledGifPalette, createGifAccentCorrection } from './gif-sampled
 import type { resolveGifencSettings } from './gifenc-settings.js';
 
 export function createSampledGifCodec(repeat: number, { maxColors, format, dither }: ReturnType<typeof resolveGifencSettings>,
-    accents: GifPaletteRgb[]) {
+    accents: GifPaletteRgb[], stable = false) {
     const mapPalette = dither === 'bayer-4x4' ? applyBayerPalette : applyPalette;
     let width = 0, height = 0;
     let palette: number[][] | undefined;
+    let mapStable: ReturnType<typeof createStablePaletteMapper> | undefined;
     let correct: ReturnType<typeof createGifAccentCorrection> | undefined;
     let writer: ReturnType<typeof GIFEncoder> | undefined;
     let closed = false;
@@ -20,6 +21,7 @@ export function createSampledGifCodec(repeat: number, { maxColors, format, dithe
         closed = true;
         writer = undefined;
         palette = undefined;
+        mapStable = undefined;
         correct = undefined;
     }
     function active(): void {
@@ -38,6 +40,7 @@ export function createSampledGifCodec(repeat: number, { maxColors, format, dithe
             if (data[offset] !== 255) throw new Error('GIF palette sample must be opaque');
         }
         palette = buildSampledGifPalette(data, maxColors, accents, format);
+        if (stable) mapStable = createStablePaletteMapper(palette, format, dither === 'bayer-4x4');
         if (dither === 'none' && accents.length) correct = createGifAccentCorrection(accents, palette.length - accents.length);
     }
 
@@ -50,7 +53,7 @@ export function createSampledGifCodec(repeat: number, { maxColors, format, dithe
             if (writer && (w !== width || h !== height)) throw new Error('GIF frame dimensions must remain fixed');
             // gifenc reads the whole backing buffer. Built-in exporters supply a full-span copy.
             const pixels = data.byteOffset === 0 && data.byteLength === data.buffer.byteLength ? data : data.slice();
-            const index = mapPalette(pixels, palette, format, w, h);
+            const index = mapStable ? mapStable(pixels, w, h) : mapPalette(pixels, palette, format, w, h);
             correct?.(pixels, index);
             const first = !writer;
             writer ??= GIFEncoder();

@@ -214,6 +214,9 @@ Pass `palette: { mode: 'sampled', source, accentColors }` to either GIF adapter
 to build one palette for the whole GIF. Supply `source.frameCount` and
 `source.readFrame(index, signal)` so the adapter can replay up to four frames.
 Optional RGB triples in `accentColors` reserve exact colors after blending.
+Since 0.12.0, add `mapping: 'stable'` inside `palette` to prevent color
+changes in stationary pixels when other parts of the frame move. This
+can change color accuracy and GIF size. Omit it to keep the 0.11.0 mapping.
 See the [shared palette example and Worker requirements](docs/gif-encoder.md#optional-shared-palette).
 
 `addFrame(canvas, durationMs)` snapshots a 2D HTMLCanvasElement or OffscreenCanvas immediately, then yields before encoding. Await each call before another frame or `finish()`. All frames must have identical positive dimensions (GIF limit 65535 per axis). Durations must be finite and between 10 and 655350 ms; they are rounded to the nearest 10 ms. GIF players may clamp short delays; 50 ms is a practical timeline step. The drawing time and encoding wall time do not affect the GIF duration. The canvas remains caller-owned and unmodified. Tainted canvases fail with the readback error.

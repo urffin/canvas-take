@@ -3,7 +3,7 @@ import type { GifencOptions } from './gifenc.js';
 import { rawPreparation, sampledPalettePreparation, validateRawFrame, type InternalGifEncoder } from './gif-internal.js';
 import { resolveGifDither } from './internal/gif-dither.js';
 import { collectGifPaletteSample, normalizeGifPaletteSampling } from './internal/gif-palette-sampling.js';
-import { sampledPaletteAction, sampledPaletteMode, unsupportedSampledPalette } from './internal/gif-palette-protocol.js';
+import { sampledPaletteAction, sampledPaletteMode, stablePaletteMode, unsupportedSampledPalette } from './internal/gif-palette-protocol.js';
 
 export interface GifWorkerOptions extends GifencOptions {
     /** Override the module Worker asset URL when copying assets or using a bundler. */
@@ -23,6 +23,7 @@ export function createGifWorkerEncoder(options: GifWorkerOptions = {}): GifEncod
     const dither = resolveGifDither(options.dither);
     const { palette } = options;
     const sampledSource = palette === undefined ? undefined : normalizeGifPaletteSampling(palette, maxColors);
+    const paletteMode = sampledSource?.stable ? stablePaletteMode : sampledPaletteMode;
     return ({ repeat }) => {
         if (typeof Worker === 'undefined') throw new Error('GIF Worker encoding is not supported in this environment');
         let worker: Worker | undefined = workerUrl === undefined
@@ -59,7 +60,7 @@ export function createGifWorkerEncoder(options: GifWorkerOptions = {}): GifEncod
                     ? new DOMException(message.error, 'NotSupportedError') : new Error(message.error));
                 return;
             }
-            if (request.action === 'init' && sampledSource && message.activePalette !== sampledPaletteMode) {
+            if (request.action === 'init' && sampledSource && message.activePalette !== paletteMode) {
                 close(new DOMException('GIF Worker did not confirm the sampled palette', 'NotSupportedError')); return;
             }
             if (request.action === 'init' && dither === 'bayer-4x4' && message.activeDither !== dither) {
@@ -90,7 +91,7 @@ export function createGifWorkerEncoder(options: GifWorkerOptions = {}): GifEncod
         }
         const init = dither === 'none' ? { repeat, maxColors, quality } : { repeat, maxColors, quality, dither };
         const initialized = send('init', sampledSource
-            ? { ...init, paletteMode: sampledPaletteMode, accentColors: sampledSource.accents } : init)
+            ? { ...init, paletteMode, accentColors: sampledSource.accents } : init)
             .then(reply => reply.rawPreparationVersion === 1);
         void initialized.catch(() => {});
 

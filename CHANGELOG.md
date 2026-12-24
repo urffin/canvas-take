@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+
+- Add optional `mapping: 'stable'` to sampled GIF palettes in both adapters. Unchanged composited pixels keep their color at the same coordinates, including with 4×4 Bayer dithering.
+- Keep existing GIF output by default. Stable mapping requires matching Worker support and rejects unsupported assets before replay or pixel transfer.
+
 ## 0.11.0
 
 - Add opt-in `palette: { mode: 'sampled', source, accentColors? }` to both GIF adapter factories. The adapter builds one palette from a replayable clip and preserves reserved RGB accents after composition.

@@ -122,7 +122,7 @@ if (blob.type !== 'image/gif' || blob.size < 20) throw new Error('Invalid packed
 gif.dispose();
 const sampledCanvas = { width: 1, height: 1, getContext: () => ({ getImageData: () => ({ data: new Uint8ClampedArray([242, 245, 249, 255]) }) }) } as unknown as HTMLCanvasElement;
 let sampledReads = 0;
-const palette: GifSampledPaletteOptions = { mode: 'sampled', source: { frameCount: 1, async readFrame(index, signal) {
+const palette: GifSampledPaletteOptions = { mode: 'sampled', mapping: 'stable', source: { frameCount: 1, async readFrame(index, signal) {
     if (index !== 0 || !(signal instanceof AbortSignal)) throw new Error('Invalid sampled read');
     sampledReads++;
     return sampledCanvas;
@@ -131,6 +131,8 @@ const sampledWorkerOptions: GifWorkerOptions = { palette, workerUrl: new URL('/g
 const sampledWorker: GifEncoderFactory = createGifWorkerEncoder(sampledWorkerOptions); void sampledWorker;
 const defaultWorker: GifEncoderFactory = createGifWorkerEncoder({ palette: undefined }); void defaultWorker;
 const defaultSync: GifEncoderFactory = createGifencEncoder({ palette: undefined }); void defaultSync;
+// @ts-expect-error mapping is a closed set
+const invalidMapping: GifSampledPaletteOptions = { ...palette, mapping: 'adaptive' }; void invalidMapping;
 // @ts-expect-error palette mode is sampled
 const invalidPaletteMode: GifencOptions = { palette: { ...palette, mode: 'global' } }; void invalidPaletteMode;
 // @ts-expect-error a replay source needs both its count and reader

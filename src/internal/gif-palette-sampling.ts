@@ -8,6 +8,7 @@ const sampleFrames = 4, gridSide = 64;
 export const maxGifPaletteSampleBytes = sampleFrames * gridSide * gridSide * 4;
 
 interface PaletteSampling {
+    readonly stable: boolean;
     readonly frameCount: number;
     readonly readFrame: SampleReader;
     readonly accents: GifPaletteRgb[];
@@ -25,14 +26,20 @@ function readRgbByte(value: unknown): number {
 
 export function normalizeGifPaletteSampling(value: unknown, maxColors: number): PaletteSampling {
     if (!value || typeof value !== 'object') throw new TypeError('GIF sampled palette requires a descriptor');
-    const { mode, source, accentColors } = value as { mode?: unknown; source?: unknown; accentColors?: unknown };
+    const { mode, source, accentColors, mapping } = value as {
+        mode?: unknown; source?: unknown; accentColors?: unknown; mapping?: unknown;
+    };
     if (mode !== 'sampled') throw new TypeError('GIF palette mode must be sampled');
+    if (mapping !== undefined && mapping !== 'default' && mapping !== 'stable') {
+        throw new TypeError('GIF palette mapping must be default or stable');
+    }
     if (!source || typeof source !== 'object') throw new TypeError('GIF sampled palette requires a frame source');
     const { frameCount, readFrame } = source as { frameCount?: unknown; readFrame?: unknown };
     if (typeof readFrame !== 'function') throw new TypeError('GIF palette source requires readFrame');
     if (typeof frameCount !== 'number') throw new TypeError('GIF palette frameCount must be a number');
     if (!Number.isSafeInteger(frameCount) || frameCount < 1) throw new RangeError('GIF palette frameCount must be a positive safe integer');
-    return { frameCount, readFrame: (readFrame as SampleReader).bind(source), accents: normalizeGifAccentColors(accentColors, maxColors) };
+    return { frameCount, readFrame: (readFrame as SampleReader).bind(source),
+        accents: normalizeGifAccentColors(accentColors, maxColors), stable: mapping === 'stable' };
 }
 
 export function normalizeGifAccentColors(accentColors: unknown, maxColors: number): GifPaletteRgb[] {

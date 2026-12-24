@@ -10,7 +10,7 @@ export function createSampledGifencEncoder(settings: ReturnType<typeof resolveGi
     return ({ repeat }) => {
         const abort = new AbortController();
         const { signal } = abort;
-        const { encoder: codec, install } = createSampledGifCodec(repeat, settings, source.accents);
+        const { encoder: codec, install } = createSampledGifCodec(repeat, settings, source.accents, source.stable);
         let width = 0, height = 0;
         let ready = false;
         let preparing = false;

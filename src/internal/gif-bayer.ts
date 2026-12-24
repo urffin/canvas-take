@@ -10,7 +10,7 @@ const rgb565 = (r: number, g: number, b: number) => ((r << 8) & 0xf800) | ((g <<
 const rgb444 = (r: number, g: number, b: number) => ((r >> 4) << 8) | (g & 0xf0) | (b >> 4);
 const rgb888 = (r: number, g: number, b: number) => (r << 16) | (g << 8) | b;
 
-function nearestPair(r: number, g: number, b: number, palette: number[][]) {
+function nearestIndices(r: number, g: number, b: number, palette: number[][]): number {
     let first = 0, second = 0;
     let firstDistance = Infinity, secondDistance = Infinity;
     for (let i = 0; i < palette.length; i++) {
@@ -28,10 +28,55 @@ function nearestPair(r: number, g: number, b: number, palette: number[][]) {
         }
     }
 
+    return (first << 8) | second;
+}
+
+function nearestPair(r: number, g: number, b: number, palette: number[][]) {
+    const pair = nearestIndices(r, g, b, palette);
+    const first = pair >>> 8, second = pair & 255;
     const [pr, pg, pb] = palette[first];
     const [sr, sg, sb] = palette[second];
     const dr = sr - pr, dg = sg - pg, db = sb - pb;
     return { first, second, pr, pg, pb, dr, dg, db, lengthSquared: dr * dr + dg * dg + db * db };
+}
+
+/** Clip-local mapping. The first pixel to visit a bucket must not determine its colors. */
+export function createStablePaletteMapper(palette: number[][], format: 'rgb565' | 'rgb444', bayer: boolean) {
+    if (palette.length === 1) return (_data: Uint8ClampedArray, w: number, h: number) => new Uint8Array(w * h);
+    const full = format === 'rgb565';
+    const keyOf = full ? rgb565 : rgb444;
+    const colors = Uint32Array.from(palette, ([r, g, b]) => rgb888(r, g, b));
+    const exact = new Map<number, number>();
+    if (bayer) for (const [i, rgb] of colors.entries()) exact.set(rgb, i);
+    // gifenc leaves bit 10 unused in RGB565. All three components have 32 buckets.
+    const pairs = new Uint16Array(full ? 32768 : 4096);
+    return (data: Uint8ClampedArray, width: number, height: number) => {
+        const indices = new Uint8Array(width * height);
+        for (let pixel = 0, offset = 0; pixel < indices.length; pixel++, offset += 4) {
+            const r = data[offset], g = data[offset + 1], b = data[offset + 2];
+            if (bayer) {
+                const match = exact.get(rgb888(r, g, b));
+                if (match !== undefined) { indices[pixel] = match; continue; }
+            }
+            const key = keyOf(r, g, b);
+            const slot = full ? ((key >>> 11) << 10) | (key & 1023) : key;
+            // A pair contains distinct indices, so zero always means empty.
+            let pair = pairs[slot];
+            if (!pair) {
+                const mask = full ? 248 : 240, half = full ? 4 : 8;
+                pair = pairs[slot] = nearestIndices((r & mask) + half, (g & mask) + half, (b & mask) + half, palette);
+            }
+            const first = pair >>> 8, second = pair & 255;
+            if (!bayer) { indices[pixel] = first; continue; }
+            const a = colors[first], bColor = colors[second];
+            const pr = a >>> 16, pg = (a >>> 8) & 255, pb = a & 255;
+            const dr = (bColor >>> 16) - pr, dg = ((bColor >>> 8) & 255) - pg, db = (bColor & 255) - pb;
+            const projection = (r - pr) * dr + (g - pg) * dg + (b - pb) * db;
+            const phase = ((Math.floor(pixel / width) & 3) << 2) | ((pixel % width) & 3);
+            indices[pixel] = projection > bayer4[phase] * (dr * dr + dg * dg + db * db) ? second : first;
+        }
+        return indices;
+    };
 }
 
 export function applyBayerPalette(data: Uint8ClampedArray, palette: number[][],

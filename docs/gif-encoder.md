@@ -86,6 +86,7 @@ import { createGifWorkerEncoder } from '@grundyjs/canvas-take/gif/worker';
 const replayCanvas = new OffscreenCanvas(width, height);
 const palette: GifSampledPaletteOptions = {
     mode: 'sampled',
+    mapping: 'stable',
     source: {
         frameCount,
         async readFrame(index, signal) {
@@ -112,8 +113,25 @@ colors count toward `maxColors`, and the option works with both quality
 settings and Bayer. The 64 KiB sample bound covers compact RGBA data.
 Readback, full-frame snapshots, codec allocations, and output use separate memory.
 
+### Stable color mapping
+
+Since 0.12.0, both adapters accept `mapping: 'stable'` inside the sampled
+palette. Use it when a moving object causes stationary labels or gradients
+to flicker. With a fixed palette, identical RGB values after blending at
+the same pixel coordinates always map to the same output color. Bayer
+still uses the pixel position for its 4×4 pattern. Motion and changes
+in the input RGB values can still change the output.
+
+The mapper selects colors using the center of each RGB bucket and caches
+the selection for the clip. Its index table takes 64 KiB at high quality
+or 8 KiB at fast quality. This can change color error and file size.
+Reserve important colors with `accentColors`. Omit `mapping` or use
+`'default'` for the previous per-frame selection. This option only
+applies to a sampled palette.
+
 For Worker export, deploy the matching `gif-worker-runtime.js` and
-`gifenc.js` together. A runtime that cannot confirm the sampled mode
+`gifenc.js` together. Stable mapping requires both assets from 0.12.0
+or a compatible later version. A runtime that cannot confirm the requested mode
 rejects with `NotSupportedError` before a sample read or pixel transfer.
 The prepared-frame path works with a runtime that confirms the shared
 palette. See the trade-offs on representative clips in the

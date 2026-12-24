@@ -158,6 +158,49 @@ test('sampled Worker raw and prepared output match sync and transfer one bounded
     for (let i = 0; i < sampleReads.length; i += 4) assert.deepEqual(sampleReads.slice(i, i + 4), [0, 8, 15, 23]);
 });
 
+test('stable mapping keeps stationary pixels fixed when the first color in a bucket changes', async t => {
+    const records = recordWorkers(t);
+    const frame = r => sampleCanvas(3, 1, Uint8ClampedArray.of(r, 0, 0, 255, 68, 0, 0, 255, 76, 0, 0, 255));
+    const timeline = [[frame(64), 50], [frame(71), 80]];
+    const spec = makeDescriptor(() => assert.fail('Full accent budget'), 2, [[60, 0, 0], [76, 0, 0]]);
+    for (const quality of ['high', 'fast']) for (const dither of ['none', 'bayer-4x4']) {
+        const options = { maxColors: 2, quality, dither, palette: spec };
+        const baseline = await encode(createGifencEncoder(options), timeline);
+        assert.deepEqual(await encode(createGifencEncoder({ ...options, palette: { ...spec, mapping: 'default' } }), timeline), baseline);
+        const before = inspect(baseline, [50, 80]);
+        assert.notEqual(before[0].patch[4], before[1].patch[4]);
+        const stable = { ...options, palette: { ...spec, mapping: 'stable' } };
+        const expected = await encode(createGifencEncoder(stable), timeline);
+        const frames = inspect(expected, [50, 80]);
+        assert.equal(frames[0].patch[4], frames[1].patch[4]);
+        for (const { patch } of frames) assert.deepEqual([...patch.slice(8)], [76, 0, 0, 255]);
+        for (const raw of [true, false]) {
+            records.use({ reply: msg => !raw && msg.activePalette ? { ...msg, rawPreparationVersion: 85 } : msg });
+            assert.deepEqual(await encode(createGifWorkerEncoder(stable), timeline), expected);
+            assert.equal(records.latest().init.paletteMode, 'sampled-stable-v1');
+            await closed(records.latest());
+        }
+    }
+});
+
+test('invalid mapping and missing stable Worker confirmation fail before sampling or transfer', async t => {
+    const records = recordWorkers(t);
+    let reads = 0;
+    const spec = makeDescriptor(() => { reads++; return black; });
+    for (const factory of [createGifWorkerEncoder, createGifencEncoder]) {
+        for (const mapping of [null, true, 'unknown']) {
+            assert.throws(() => factory({ palette: { ...spec, mapping } }), /palette mapping/);
+        }
+    }
+    assert.equal(records.count(), 0);
+    records.use({ reply: msg => ({ ...msg, activePalette: paletteMode }) });
+    await assert.rejects(encode(createGifWorkerEncoder({ palette: { ...spec, mapping: 'stable' } })),
+        { name: 'NotSupportedError' });
+    assert.equal(reads, 0);
+    assert.deepEqual(records.latest().actions, ['init']);
+    await closed(records.latest());
+});
+
 test('full accent budget transfers a legal empty sample and never reads the replay source', async t => {
     const records = recordWorkers(t);
     const spec = makeDescriptor(() => { throw new Error('Sample reads must be skipped'); }, 24, [accent, [0, 0, 0]]);

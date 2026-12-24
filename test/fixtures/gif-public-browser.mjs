@@ -26,7 +26,7 @@ export function attachGifFixture(copiedWorkerUrl) {
     window.runSampledGif = async mode => {
         const live = makeCanvas(), replay = makeCanvas();
         const reads = [];
-        const palette = { mode: 'sampled', accentColors, source: {
+        const palette = { mode: 'sampled', mapping: 'stable', accentColors, source: {
             frameCount: 3,
             async readFrame(index, signal) {
                 signal.throwIfAborted();

@@ -3,9 +3,11 @@ import { decompressFrames, parseGIF } from 'gifuct-js';
 
 for (const options of [
     { maxColors: 32, quality: 'high' },
-    { maxColors: 64, quality: 'fast', dither: 'bayer-4x4' }
+    { maxColors: 64, quality: 'fast', dither: 'bayer-4x4' },
+    { maxColors: 32, quality: 'high', mapping: 'stable' },
+    { maxColors: 64, quality: 'fast', dither: 'bayer-4x4', mapping: 'stable' }
 ]) {
-    test(`sampled GIF palette uses native Worker routes (${options.quality})`, async ({ page }) => {
+    test(`sampled GIF palette uses native Worker routes (${options.quality}, ${options.mapping ?? 'default'})`, async ({ page }) => {
         const workers = [];
         const closed = [];
         const errors = [];
@@ -71,7 +73,7 @@ for (const options of [
             }
             const live = canvas(), replay = canvas();
             const reads = [];
-            const descriptor = { mode: 'sampled', accentColors: [accent, composited], source: {
+            const descriptor = { mode: 'sampled', mapping: options.mapping, accentColors: [accent, composited], source: {
                 frameCount: 3, readFrame(index) { reads.push(index); return paint(index, replay); }
             } };
 
@@ -145,7 +147,7 @@ for (const options of [
             [raw, 'raw-frame-v1', 1], [fallback, 'frame', 99], [retry, 'raw-frame-v1', 1]
         ]) {
             expect(trace.actions).toEqual(['init', 'palette-sample-v1', ...Array(3).fill(frameAction), 'finish']);
-            expect(trace.replies[0]).toEqual(['sampled-v1', version, null, null]);
+            expect(trace.replies[0]).toEqual([options.mapping ? 'sampled-stable-v1' : 'sampled-v1', version, null, null]);
             expect(trace.replies[1]).toEqual([null, null, 1, null]);
             expect(trace.replies.slice(2, 5).map(reply => reply[3]))
                 .toEqual(Array(3).fill(version === 1 ? 1 : null));
