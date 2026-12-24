@@ -1,7 +1,7 @@
 {
   "name": "@grundyjs/canvas-take",
-  "version": "0.12.0",
-  "description": "Record canvas video with audio and export offline H.264/AAC MP4, VP8/Opus WebM, GIF, APNG or animated WebP with pluggable encoders, Worker support and explicit resource cleanup",
+  "version": "0.13.0",
+  "description": "Record canvas video with audio or export PNG sequences, H.264/AAC MP4, VP8/Opus WebM, GIF, APNG and animated WebP on a shared offline timeline",
   "type": "module",
   "files": [
     "dist",
@@ -175,6 +175,8 @@
     "recording",
     "mediarecorder",
     "gif",
+    "png",
+    "image-sequence",
     "apng",
     "webp",
     "animated-webp",

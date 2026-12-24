@@ -7,7 +7,7 @@
 [`H.264`](../docs/offline-video-adapters.md) · [`OPFS`](../docs/external-video.md#write-a-file-in-browser-storage)
 
 Независимая TypeScript-библиотека для записи видео с HTML canvas с необязательными
-аудиодорожками и офлайн-экспорта MP4 H.264/AAC, WebM VP8/Opus, GIF, APNG и анимированного WebP.
+аудиодорожками и офлайн-экспорта последовательностей PNG, MP4 H.264/AAC, WebM VP8/Opus, GIF, APNG и анимированного WebP.
 У каждого формата своя точка входа.
 Без внешних runtime npm-зависимостей и без зависимости от AlgiViz. Только ESM,
 с декларациями TypeScript. Код CanvasTake — MIT; опциональные адаптеры включают
@@ -23,7 +23,7 @@ npm install @grundyjs/canvas-take
 
 ## Кадры PNG и общая шкала времени
 
-В сборке из исходников после 0.12.0 одну функцию отрисовки можно использовать
+С версии 0.13.0 одну функцию отрисовки можно использовать
 для всех офлайн-форматов. [Руководство](../docs/png-sequence/README.md) и
 [пример с предпросмотром](../examples/png.html) показывают работу с PNG.
 

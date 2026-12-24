@@ -1,7 +1,7 @@
 # PNG sequence export
 
-The `/png` and `/timeline` entries are available in the source build after
-0.12.0. See the [typed examples](example.ts) and [browser demo](../../examples/png.html).
+CanvasTake 0.13.0 introduces `/png` and `/timeline`.
+See the [typed examples](example.ts) and [browser demo](../../examples/png.html).
 Serve the project root over HTTP after running `npm run build` to open the demo.
 
 Use this API when another component needs individual images, for example to

@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
-- Add `/png` for on-demand PNG sequences from HTML and offscreen canvases.
-- Add `/timeline` for fixed-rate frame timing and sequential rendering into offline video and animation exporters.
+- Add `createPngSequence` in `/png`. Request one transparent PNG at a time from an HTMLCanvasElement or OffscreenCanvas and stop with `break` or an AbortSignal.
+- Add `createFrameTimeline` and `renderTimeline` in `/timeline`. Reuse a renderer across offline formats and round absolute frame boundaries to avoid accumulating timing errors.
 
 ## 0.12.0
 

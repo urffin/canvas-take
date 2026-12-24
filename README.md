@@ -6,7 +6,7 @@
 
 [`H.264`](docs/offline-video-adapters.md) · [`OPFS`](docs/external-video.md#write-a-file-in-browser-storage)
 
-Independent TypeScript library for HTML canvas recording with audio and offline export to H.264/AAC MP4, VP8/Opus WebM, GIF, APNG and animated WebP. Each format has a separate entry point. ESM with TypeScript declarations, no external runtime npm dependencies or dependency on AlgiViz. CanvasTake source is MIT licensed; optional adapters include [Mediabunny MPL-2.0](docs/offline-video-adapters.md#distribution-and-sources), [AAC WASM / FFmpeg LGPL components](docs/offline-aac.md#distribution-and-source) and [UPNG/Pako MIT/Zlib](docs/apng-export.md#custom-encoders). The package does not start or draw your animation.
+Independent TypeScript library for HTML canvas recording with audio and offline export to PNG sequences, H.264/AAC MP4, VP8/Opus WebM, GIF, APNG and animated WebP. Each format has a separate entry point. ESM with TypeScript declarations, no external runtime npm dependencies or dependency on AlgiViz. CanvasTake source is MIT licensed. Optional adapters include [Mediabunny MPL-2.0](docs/offline-video-adapters.md#distribution-and-sources), [AAC WASM / FFmpeg LGPL components](docs/offline-aac.md#distribution-and-source) and [UPNG/Pako MIT/Zlib](docs/apng-export.md#custom-encoders). Your application supplies the drawing code.
 
 ## Install
 
@@ -16,7 +16,7 @@ npm install @grundyjs/canvas-take
 
 ## PNG frames and shared timing
 
-In the source build after 0.12.0, use one renderer across offline formats.
+Since 0.13.0, you can reuse one renderer across offline formats.
 The [PNG and timeline guide](docs/png-sequence/README.md) covers timing,
 cancellation, and the [interactive preview](examples/png.html).
 
