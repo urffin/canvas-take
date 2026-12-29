@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: read
+      contents: write
       id-token: write
     steps:
       - uses: actions/checkout@v6
@@ -47,6 +47,27 @@ jobs:
       - run: npm ci
       - name: Verify packed consumer
         run: npm run test:package
+      - name: Archive source maps
+        run: npm run release:maps
+      - name: Upload matching source maps before npm publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          asset="canvas-take-${RELEASE_TAG#v}-sourcemaps.tar.gz"
+          # A retried job must preserve any existing asset.
+          if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fx "$asset"; then
+            gh release upload "$RELEASE_TAG" "release-assets/$asset"
+          fi
+          gh release download "$RELEASE_TAG" -p "$asset" -D "$RUNNER_TEMP"
+          archive="$RUNNER_TEMP/$asset"
+          tar -xOzf "$archive" SHA256SUMS | cmp - release-assets/SHA256SUMS
+          tar -tzf "$archive" | sort > "$RUNNER_TEMP/actual-files"
+          tar -tzf "release-assets/$asset" | sort | cmp - "$RUNNER_TEMP/actual-files"
+          tar -xOzf "$archive" | sha256sum > "$RUNNER_TEMP/actual-content"
+          tar -xOzf "release-assets/$asset" | sha256sum | cmp - "$RUNNER_TEMP/actual-content"
+          echo "CANVASTAKE_RELEASE_MAPS=$archive" >> "$GITHUB_ENV"
       # prepublishOnly runs npm test; prepack rebuilds the package.
       - name: Publish to npm
         run: npm publish --access public --provenance

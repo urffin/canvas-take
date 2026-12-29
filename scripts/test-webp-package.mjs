@@ -19,7 +19,7 @@ try {
     const documentation=await verifyPackageDocumentation(join(dist,'..'));
     console.log(`Packed documentation passed: ${documentation.files.length} current documents for ${documentation.version}`);
     assert.equal(pkg.exports['./webp/worker'].types,'./dist/webp-worker.d.ts'); assert.equal(pkg.exports['./webp/codec.wasm'],'./dist/webp-codec.wasm');
-    for(const name of ['webp.js','webp.d.ts','webp-worker.js','webp-worker.d.ts','webp-worker-runtime.js','webp-worker-runtime.js.map','webp-codec.js','webp-codec.wasm']) assert.ok(packed.files.some(f=>f.path==='dist/'+name),'Missing '+name);
+    for(const name of ['webp.js','webp.d.ts','webp-worker.js','webp-worker.d.ts','webp-worker-runtime.js','webp-codec.js','webp-codec.wasm']) assert.ok(packed.files.some(f=>f.path==='dist/'+name),'Missing '+name);
     for(const name of ['docs/webp-export.md','docs/drafts/webp-public-verification.md','docs/drafts/webp-public-results.json','examples/webp.html'])assert.ok(packed.files.some(f=>f.path===name),'Missing WebP documentation/example: '+name);
     const manifest=JSON.parse(await readFile(join(dist,'webp-notices/manifest.json'),'utf8'));
     for(const file of manifest.files) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+
+- Publish JavaScript source maps as a separate versioned GitHub Release asset. The npm package includes download instructions and keeps the existing license and rebuild notices.
+- Use one WebP WASM binary for the public and internal Workers. The public codec URL is unchanged.
+
 ## 0.15.0
 
 - Add `importM4aAudio` in `/video/m4a` and `audioCopy` for copying compatible AAC-LC narration into Blob and external MP4 outputs without re-encoding.

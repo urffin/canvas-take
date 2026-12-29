@@ -77,4 +77,4 @@ Setting both options is an error.
 The public contracts are `AudioCopySource` and `AudioCopyReader` from
 `/video`. The reader emits the existing config, packet and end events.
 The optional M4A module shares the [bundled Mediabunny implementation](offline-video-adapters.md#distribution-and-sources)
-with the MP4 and WebM writers. Its source map is included as `dist/video-m4a.js.map`.
+with the MP4 and WebM writers. The [release archive](../README.md#source-maps-and-bundled-sources) contains `dist/video-m4a.js.map`.

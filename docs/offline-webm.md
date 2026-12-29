@@ -103,8 +103,9 @@ The adapter reports the original error while the owned stream remains closable, 
 
 `/video/mp4` and `/video/webm` share a bundled Mediabunny 1.65.0 runtime in
 `dist/video-container-*.js`. Deploy those generated files with the entry files. Bundlers resolve them normally.
-Mediabunny is MPL-2.0; its license and complete bundled source are included, including modified WebM source,
-in `dist/mediabunny-LICENSE.txt` and `dist/video-container-*.js.map` (`sourcesContent`). Own adapters are MIT.
+See `dist/mediabunny-LICENSE.txt` for MPL-2.0 and `dist/SOURCE-MAPS.md` for the
+[release archive](../README.md#source-maps-and-bundled-sources). Its `dist/video-container-*.js.map` files
+contain the bundled sources, including the modified WebM module. CanvasTake adapters are MIT.
 There is no runtime npm dependency. The build applies guarded integration changes for microsecond timebase,
 final Opus DiscardPadding, presentation duration and staging limits; it does not modify node_modules and
 fails if pinned upstream anchors change. The build transformation is in `scripts/webm-muxer-patch.mjs`.

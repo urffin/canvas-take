@@ -12,7 +12,7 @@ const run = (args, cwd, capture = false) => execFileSync(process.execPath, [npm,
     cwd, encoding: 'utf8', timeout: 300000, stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit' });
 try {
     const [packed] = JSON.parse(run(['pack', '--json', '--pack-destination', workspace], root, true));
-    for (const name of ['apng.js', 'apng.d.ts', 'apng-worker.js', 'apng-worker.d.ts', 'apng-worker-runtime.js', 'apng-worker-runtime.js.map', 'apng-PROVENANCE.md', 'apng-sources/UPNG-LICENSE', 'apng-sources/pako-LICENSE', 'apng-sources/pako-zlib-README']) {
+    for (const name of ['apng.js', 'apng.d.ts', 'apng-worker.js', 'apng-worker.d.ts', 'apng-worker-runtime.js', 'apng-PROVENANCE.md', 'apng-sources/UPNG-LICENSE', 'apng-sources/pako-LICENSE', 'apng-sources/pako-zlib-README']) {
         assert.ok(packed.files.some(f => f.path === 'dist/' + name), 'Missing public APNG asset: ' + name);
     }
     await writeFile(join(workspace, 'package.json'), JSON.stringify({ private: true, type: 'module' }));

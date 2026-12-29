@@ -15,7 +15,7 @@ import { stressJob } from '../scripts/webp-libwebp/fixtures.mjs';
 import { verify, inspect } from '../scripts/webp-libwebp/oracle.mjs';
 import { limits, codec, frame } from './fixtures/webp-worker.mjs';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const binary = await readFile(new URL('../dist/internal/webp-codec.wasm', import.meta.url));
+const binary = await readFile(new URL('../dist/webp-codec.wasm', import.meta.url));
 async function record(spec, options = {}) {
     const job = jobFor(spec), progress = [], exporter = createWebpController({ encoder: createWebpWorkerEncoder({ lossless: job.lossless, quality: job.quality, ...options }), plays: spec.plays, onProgress: p => progress.push(p) });
     let blob;

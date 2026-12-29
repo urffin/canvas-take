@@ -122,7 +122,7 @@ Support for package-specifier `new URL` depends on the bundler. An explicit stat
 const encoder = createApngWorkerEncoder({ workerUrl: '/assets/apng-worker-runtime.js' });
 ```
 
-Copy `dist/apng-worker-runtime.js`, its `.map`, `apng-PROVENANCE.md` and `apng-sources/` from the
+Copy `dist/apng-worker-runtime.js`, `apng-PROVENANCE.md` and `apng-sources/` from the
 installed package into that directory, preserving licenses and source references. The runtime is
 self-contained and needs no codec CDN or runtime npm dependency. `timeoutMs` defaults to 30,000 ms
 per init/frame/finish request; accepted values are finite numbers in `(0, 2147483647]`.

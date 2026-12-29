@@ -7,7 +7,7 @@ export const context = overrides => ({ signal: new AbortController().signal, lim
 export const frame = () => ({ width: 1, height: 1, durationMs: 55, data: new Uint8ClampedArray([90, 60, 30, 128]) });
 export const init = (extra = {}) => ({ format: 'webp', version: 1, id: 1, action: 'init', value: { plays: 3, limits, codec, wasmUrl: 'https://test.invalid/codec.wasm', ...extra } });
 export const tick = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
-const host = (await build({ entryPoints: ['src/internal/webp-worker.ts'], bundle: true, write: false, format: 'cjs', platform: 'browser', define: { 'import.meta.url': '"https://test.invalid/internal/webp-worker.js"' } })).outputFiles[0].text;
+const host = (await build({ entryPoints: ['src/internal/webp-worker.ts'], bundle: true, write: false, format: 'cjs', platform: 'browser', define: { WEBP_WASM_PATH: JSON.stringify('../webp-codec.wasm'), 'import.meta.url': '"https://test.invalid/internal/webp-worker.js"' } })).outputFiles[0].text;
 const runtime = (await build({ entryPoints: ['src/internal/webp-worker-core.ts'], bundle: true, write: false, format: 'cjs', platform: 'browser' })).outputFiles[0].text;
 export function hostHarness(hooks = {}) {
     const workers = [], timers = new Map(); let next = 0;

@@ -8,7 +8,7 @@ import { checkEnvelope, decode } from './apng-spike/oracle.mjs';
 
 export async function prepareApngNext(root, workspace) {
     const destination = join(workspace, 'public/canvastake-apng'); await mkdir(destination, { recursive: true });
-    for (const name of ['apng.js', 'apng-worker.js', 'apng-worker-runtime.js', 'apng-worker-runtime.js.map', 'apng-PROVENANCE.md']) {
+    for (const name of ['apng.js', 'apng-worker.js', 'apng-worker-runtime.js', 'apng-PROVENANCE.md']) {
         await cp(join(workspace, 'node_modules/@grundyjs/canvas-take/dist', name), join(destination, name));
     }
     await cp(join(workspace, 'node_modules/@grundyjs/canvas-take/dist/apng-sources'), join(destination, 'apng-sources'), { recursive: true });

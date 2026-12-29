@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import ffmpeg from 'ffmpeg-static';
+import { verifyMapArchive } from './lib/source-maps.mjs';
 import { createHash } from 'node:crypto';
 import { verifyPackageDocumentation } from './lib/package-documentation.mjs';
 
@@ -34,8 +35,13 @@ try {
     for(const file of ['dist/internal/video-browser-catalog.js','dist/internal/video-browser-catalog.d.ts'])assert.ok(packed.files.some(entry=>entry.path===file),'Missing private browser receiver artifact: '+file);
     for(const name of ['video-browser-results','video-browser-results-types','video-browser-results-ports','video-browser-results-native'])for(const ext of ['js','d.ts'])assert.ok(packed.files.some(entry=>entry.path==='dist/internal/'+name+'.'+ext),'Missing private managed result artifact: '+name+'.'+ext);
     assert.ok(packed.files.some(file => file.path === 'docs/video-recording.md'), 'Missing video verification documentation');
-    for (const file of ['dist/video-m4a.js', 'dist/video-m4a.d.ts', 'dist/video-m4a.js.map', 'docs/m4a.md', 'dist/video.js', 'dist/video.d.ts', 'dist/video-webcodecs.js', 'dist/video-webcodecs.d.ts', 'dist/video-mp4.js', 'dist/video-mp4.d.ts', 'dist/video-mp4.js.map', 'dist/mediabunny-LICENSE.txt', 'docs/offline-video-api.md', 'docs/offline-video-adapters.md']) assert.ok(packed.files.some(entry => entry.path === file), 'Missing offline video package file: ' + file);
+    for (const file of ['dist/video-m4a.js', 'dist/video-m4a.d.ts', 'docs/m4a.md', 'dist/video.js', 'dist/video.d.ts', 'dist/video-webcodecs.js', 'dist/video-webcodecs.d.ts', 'dist/video-mp4.js', 'dist/video-mp4.d.ts', 'dist/mediabunny-LICENSE.txt', 'docs/offline-video-api.md', 'docs/offline-video-adapters.md']) assert.ok(packed.files.some(entry => entry.path === file), 'Missing offline video package file: ' + file);
     assert.equal(installed.version, pkg.version);
+    assert.deepEqual(packed.files.filter(f => f.path.endsWith('.map')), []);
+    assert.deepEqual(packed.files.filter(f => f.path.endsWith('.wasm')).map(f => f.path), ['dist/webp-codec.wasm']);
+    const installedRoot = join(workspace, 'node_modules/@grundyjs/canvas-take');
+    await verifyMapArchive(root, installedRoot, workspace);
+    console.log('Packed size:', packed.size, 'bytes;', packed.files.length, 'files');
     for (const path of ['dist/video-browser.js','dist/video-browser.d.ts','dist/video-node.js','dist/video-node.d.ts',
         'dist/internal/video-destination-contract.d.ts','dist/internal/external-video-PROVENANCE.md','docs/external-video.md']) {
         assert.ok(packed.files.some(file => file.path === path), `Missing external video package file: ${path}`);
@@ -44,30 +50,16 @@ try {
     const documentation=await verifyPackageDocumentation(join(workspace,'node_modules/@grundyjs/canvas-take'));
     console.log(`Packed documentation passed: ${documentation.files.length} current documents for ${documentation.version}`);
     assert.equal(installed.exports['./webp'].import, './dist/webp.js');
-    for (const file of ['webp.js','webp.d.ts','webp-worker.js','webp-worker.d.ts','webp-worker-runtime.js','webp-worker-runtime.js.map','webp-codec.js','webp-codec.wasm'])
+    for (const file of ['webp.js','webp.d.ts','webp-worker.js','webp-worker.d.ts','webp-worker-runtime.js','webp-codec.js','webp-codec.wasm'])
         assert.ok(packed.files.some(entry => entry.path === 'dist/' + file), 'Missing public WebP file: ' + file);
-    const webpManifest = JSON.parse(await readFile(join(workspace, 'node_modules/@grundyjs/canvas-take/dist/internal/webp-notices/manifest.json'), 'utf8'));
+    const webpManifest = JSON.parse(await readFile(join(workspace, 'node_modules/@grundyjs/canvas-take/dist/webp-notices/manifest.json'), 'utf8'));
     for (const file of webpManifest.files) {
         const path = file.file.startsWith('webp-codec.') ? file.file : 'webp-notices/' + file.file;
-        const bytes = await readFile(join(workspace, 'node_modules/@grundyjs/canvas-take/dist/internal', path));
+        const bytes = await readFile(join(workspace, 'node_modules/@grundyjs/canvas-take/dist', path));
         assert.equal(bytes.length, file.bytes); assert.equal(createHash('sha256').update(bytes).digest('hex'), file.sha256, 'Packed WebP asset/notice mismatch');
     }
     for(const file of ['dist/video-webm.js','dist/video-webm.d.ts','dist/video-opus.js','dist/video-opus.d.ts','docs/offline-webm.md','dist/webm-PROVENANCE.md','dist/webm-sources/matroska-muxer.ts','dist/webm-sources/matroska-muxer.js','dist/webm-sources/webm-muxer-patch.mjs']) assert.ok(packed.files.some(entry=>entry.path===file),'Missing WebM file: '+file);
-    const sharedMaps=packed.files.filter(entry=>/^dist\/video-container-[A-Z0-9]+\.js\.map$/.test(entry.path));
-    assert.ok(sharedMaps.length>0,'Missing shared container sources');
-    const sharedSources = [];
-    for(const file of sharedMaps){
-        assert.ok(packed.files.some(entry=>entry.path===file.path.slice(0,-4)),'Missing shared runtime');
-        const map=JSON.parse(await readFile(join(workspace,'node_modules/@grundyjs/canvas-take',file.path),'utf8'));
-        assert.equal(map.sources.length,map.sourcesContent.length);assert.ok(map.sourcesContent.every(s=>typeof s==='string'&&s.length));
-        sharedSources.push(...map.sourcesContent);
-    }
-    assert.ok(sharedSources.some(source => source.includes('canvastakeDiscardPaddingNs')), 'Missing modified WebM MPL source');
-    assert.ok(sharedSources.some(source => source.includes('await connectedTrack.output._muxer.onTrackClose')), 'Missing modified MediaSource MPL source');
-    const muxerMap = JSON.parse(await readFile(join(workspace, 'node_modules/@grundyjs/canvas-take/dist/video-mp4.js.map'), 'utf8'));
-    assert.equal(muxerMap.sourcesContent.length, muxerMap.sources.length);
-    assert.ok(muxerMap.sourcesContent.every(source => typeof source === 'string' && source.length > 0), 'Missing bundled MPL source text');
-    for (const file of ['dist/video-aac.js','dist/video-aac.d.ts','dist/video-aac-worker.js','dist/video-aac-worker.js.map','dist/aac-PROVENANCE.md','dist/aac-licenses/MPL-2.0.txt','dist/aac-licenses/COPYING.LGPLv2.1','dist/aac-licenses/bridge.c','docs/offline-aac.md']) assert.ok(packed.files.some(entry=>entry.path===file),'Missing AAC file: '+file);
+    for (const file of ['dist/video-aac.js','dist/video-aac.d.ts','dist/video-aac-worker.js','dist/aac-PROVENANCE.md','dist/aac-licenses/MPL-2.0.txt','dist/aac-licenses/COPYING.LGPLv2.1','dist/aac-licenses/bridge.c','docs/offline-aac.md']) assert.ok(packed.files.some(entry=>entry.path===file),'Missing AAC file: '+file);
     await copyFile(join(root, 'test/fixtures/video-public-types.ts'), join(workspace, 'video-public-types.ts'));
     await copyFile(join(workspace, 'node_modules/@grundyjs/canvas-take/docs/png-sequence/example.ts'),
         join(workspace, 'png-example.ts'));

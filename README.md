@@ -14,6 +14,17 @@ Independent TypeScript library for HTML canvas recording with audio and offline 
 npm install @grundyjs/canvas-take
 ```
 
+## Source maps and bundled sources
+
+Since 0.15.1, the npm package omits source maps. For debugging, download
+`canvas-take-<version>-sourcemaps.tar.gz` from the matching
+[GitHub Release](https://github.com/urffin/canvas-take/releases). The installed
+package contains a direct link in `dist/SOURCE-MAPS.md`. The archive contains
+the maps, including the modified Mediabunny source in `sourcesContent`,
+and SHA-256 checksums for both maps and JavaScript. Extract it at the package
+root and attach the matching map manually in your debugger. Keep the notices
+and source links when redistributing the adapters.
+
 ## Copy narration from M4A
 
 Since 0.15.0, you can [end a video at the last sample of an M4A track](docs/m4a.md).

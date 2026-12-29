@@ -43,7 +43,7 @@ The supplied defaults use module-relative Worker and WASM URLs. `workerUrl` and 
 independent overrides, resolved on encoder acquisition against document.baseURI or the calling
 Worker's location. Changing only workerUrl does not relocate WASM. The public runtime inlines its
 browser-only loader, so it needs no adjacent JavaScript dependency. Keep matching files from the same build:
-`webp-worker-runtime.js`, its map, `webp-codec.wasm` and the complete `webp-notices/` directory.
+`webp-worker-runtime.js`, `webp-codec.wasm` and the complete `webp-notices/` directory.
 The packaged `webp-codec.js` is the pristine upstream loader reference. Serve JS as JavaScript and
 WASM as `application/wasm`; CORS/CSP must permit Worker loading,
 module imports, WASM fetch and WebAssembly compilation. There is no CDN or legacy fallback.
@@ -74,8 +74,8 @@ const encoder = createWebpWorkerEncoder({
 
 The adapter converts emitted relative URL shims to an absolute WASM URL on acquisition before
 posting init. Static copies in `public` use the two explicit string overrides shown above. Keep
-the runtime map/notices with copied assets; browser-only loader adaptation is included in the
-runtime source map and `webp-notices/browser-loader.mjs`.
+the notices with copied assets. The browser-only loader adaptation is included in
+`webp-notices/browser-loader.mjs` and the [release source maps](../README.md#source-maps-and-bundled-sources).
 
 ## Input, timing and budgets
 

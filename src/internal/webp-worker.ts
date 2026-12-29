@@ -1,5 +1,7 @@
 import type { WebpEncoderFactory, WebpFrame } from './webp-types.js';
 import { checkCodec, checkLimits, checkPlays, webpProfile } from './webp-config.js';
+// Inlined as a literal in each build so asset emitters can resolve new URL().
+declare const WEBP_WASM_PATH: string;
 export interface WebpWorkerOptions {
     readonly workerUrl?: string | URL;
     readonly wasmUrl?: string | URL;
@@ -22,7 +24,7 @@ export function createWebpWorkerEncoder(options: WebpWorkerOptions = {}): WebpEn
         checkPlays(plays); const limits = checkLimits(context.limits);
         if (typeof Worker === 'undefined') throw new Error('WebP Worker encoding is not supported');
         const base = typeof document !== 'undefined' ? document.baseURI : typeof location !== 'undefined' ? location.href : import.meta.url;
-        const wasm = wasmUrl === undefined ? new URL('./webp-codec.wasm', import.meta.url) : new URL(wasmUrl, base);
+        const wasm = wasmUrl === undefined ? new URL(WEBP_WASM_PATH, import.meta.url) : new URL(wasmUrl, base);
         // Asset emitters can replace static new URL with a relative-URL shim. The wire URL
         // must still be absolute; normalize dynamically on acquisition, never during SSR.
         const absoluteWasmUrl = new URL(wasm.href, base).href;

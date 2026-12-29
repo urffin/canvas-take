@@ -39,7 +39,7 @@ controls.push({ name: 'total-preserving-wrong-hold', bytes: wrongHold, reference
 const wrongPlays = Buffer.from(first.bytes);
 for (let p = 12; p < wrongPlays.length;) { const size = wrongPlays.readUInt32LE(p + 4); if (wrongPlays.toString('ascii', p, p + 4) === 'ANIM') { wrongPlays.writeUInt16LE(2, p + 12); break; } p += 8 + size + (size & 1); }
 controls.push({ name: 'wrong-plays', bytes: wrongPlays, reference: first });
-const m = await factory({ wasmBinary: await readFile('dist/internal/webp-codec.wasm') });
+const m = await factory({ wasmBinary: await readFile('dist/webp-codec.wasm') });
 const e = createWebpNativeEncoder(m, first.spec.plays, limits, { lossless: true, quality: 100, method: 4 });
 first.job.frames.forEach((f, i) => { const data = new Uint8ClampedArray(f.data); if (!i) data.set([0, 0, 255, 255]); e.addFrame({ width: first.job.width, height: first.job.height, data, durationMs: f.duration }); });
 controls.push({ name: 'wrong-pixels', bytes: e.finish(), reference: first });

@@ -9,7 +9,7 @@ import {verifyPublicWebp,waitForWorkerClosure} from './webp-public-check.mjs';
 import {verify} from './webp-libwebp/oracle.mjs';
 export async function prepareWebpNext(root, workspace) {
     const source = join(workspace,'node_modules/@grundyjs/canvas-take/dist'), dest = join(workspace,'public/canvastake-webp'); await mkdir(dest,{recursive:true});
-    for (const name of ['webp.js','webp-worker.js','webp-worker-runtime.js','webp-worker-runtime.js.map','webp-codec.js','webp-codec.wasm']) await cp(join(source,name),join(dest,name));
+    for (const name of ['webp.js','webp-worker.js','webp-worker-runtime.js','webp-codec.js','webp-codec.wasm']) await cp(join(source,name),join(dest,name));
     await cp(join(source,'webp-notices'),join(dest,'webp-notices'),{recursive:true});
     await cp(join(root,'test/fixtures/webp-public.mjs'),join(workspace,'app/webp-fixture.js'));
     await writeFile(join(workspace,'public/webp-preview.html'),(await readFile(join(source,'../examples/webp.html'),'utf8')).replaceAll('../dist/','/canvastake-webp/'));

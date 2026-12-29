@@ -19,7 +19,7 @@ export async function apngPlugin({ probe = false } = {}) {
     return { name: 'pinned-apng', setup(build) {
         build.onResolve({ filter: /^canvastake:apng-codec$/ }, () => ({ path: 'codec', namespace: 'apng' }));
         build.onLoad({ filter: /.*/, namespace: 'apng' }, () => ({ contents:
-            `import pako from ${JSON.stringify(resolve('vendor/apng/pako-deflate.cjs'))};\n` +
+            `import pako from './vendor/apng/pako-deflate.cjs';\n` +
             (probe ? `let probeStatus;
 self.addEventListener('message', event => { if (event.data.probeBuffer) probeStatus = new Int32Array(event.data.probeBuffer); });
 const original = pako.Deflate.prototype.onData, deflate = pako.deflate;
@@ -48,7 +48,7 @@ Pristine sources and complete notices are in apng-sources/. The guarded upng-pat
 enables single-frame animation, real encodeLL deflate and explicit Pako selection.
 The full-frame RGBA8 SOURCE/BACKGROUND profile disables rectangle/palette optimization.
 Source hashes are checked by scripts/apng-build.mjs before every build, without network access.
-The bundled modified source is included in apng-worker-runtime.js.map sourcesContent.
+The bundled modified source is in the release source maps listed in dist/SOURCE-MAPS.md.
 Public entries: @grundyjs/canvas-take/apng, /apng/worker and /apng/worker-runtime.
 `);
 }

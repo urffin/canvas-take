@@ -1,10 +1,11 @@
 {
   "name": "@grundyjs/canvas-take",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "Record canvas video, copy M4A narration into MP4, stream PNG frames to ZIP or export H.264/AAC MP4, VP8/Opus WebM, GIF, APNG and animated WebP on a shared offline timeline",
   "type": "module",
   "files": [
     "dist",
+    "!dist/**/*.map",
     "README.md",
     "ru/README.md",
     "LICENSE",
@@ -141,6 +142,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/build-adapters.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
+    "release:maps": "node scripts/source-maps.mjs",
     "prepack": "npm run build",
     "prepublishOnly": "npm test",
     "test:package": "node scripts/test-package.mjs",

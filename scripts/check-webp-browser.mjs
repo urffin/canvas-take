@@ -8,20 +8,20 @@ import { execFileSync } from 'node:child_process';
 import { chromium, firefox } from '@playwright/test';
 import { inspect, verify, comparePixels } from './webp-libwebp/oracle.mjs';
 const out = resolve('benchmark-results/webp-integration'); await mkdir(out, { recursive: true });
-const assets = new Map();
-for (const file of ['webp-controller.js', 'webp-envelope.js', 'webp-worker.js', 'webp-worker-runtime.js', 'webp-worker-core.js', 'webp-codec.js', 'webp-codec.wasm']) assets.set('/dist/internal/' + file, resolve('dist/internal', file));
+const assets = new Map([['/dist/webp-codec.wasm', resolve('dist/webp-codec.wasm')]]);
+for (const file of ['webp-controller.js', 'webp-envelope.js', 'webp-worker.js', 'webp-worker-runtime.js', 'webp-worker-core.js', 'webp-codec.js']) assets.set('/dist/internal/' + file, resolve('dist/internal', file));
 for (const file of ['browser-client.mjs', 'browser-probe-worker.mjs', 'fixtures.mjs']) assets.set('/scripts/webp-integration/' + file, resolve('scripts/webp-integration', file));
 assets.set('/scripts/webp-libwebp/fixtures.mjs', resolve('scripts/webp-libwebp/fixtures.mjs'));
 assets.set('/scripts/webp-spike/fixtures.mjs', resolve('scripts/webp-spike/fixtures.mjs'));
 for (const [alias, file] of [['/relocated/runtime.js', 'webp-worker-runtime.js'], ['/relocated/webp-codec.js', 'webp-codec.js'], ['/separate-assets/codec.wasm', 'webp-codec.wasm'],
-    ['/deny-connect/runtime.js', 'webp-worker-runtime.js'], ['/deny-connect/webp-codec.js', 'webp-codec.js']]) assets.set(alias, resolve('dist/internal', file));
+    ['/deny-connect/runtime.js', 'webp-worker-runtime.js'], ['/deny-connect/webp-codec.js', 'webp-codec.js']]) assets.set(alias, resolve(file.endsWith('.wasm') ? 'dist' : 'dist/internal', file));
 async function serve(isolated = false, corsOnly = false) {
     const state = { requests: [], slowSeen: false, slowClosed: 0 }, timers = new Set();
     const server = createServer(async (req, res) => {
         const path = new URL(req.url, 'http://localhost').pathname; state.requests.push(path);
         if (isolated) { res.setHeader('Cross-Origin-Opener-Policy', 'same-origin'); res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp'); }
         try {
-            if (corsOnly) { res.writeHead(200, { 'Content-Type': 'application/wasm' }).end(await readFile('dist/internal/webp-codec.wasm')); return; }
+            if (corsOnly) { res.writeHead(200, { 'Content-Type': 'application/wasm' }).end(await readFile('dist/webp-codec.wasm')); return; }
             if (path === '/' || path === '/deny-worker') {
                 if (path === '/deny-worker') res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'");
                 res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html><meta charset="utf-8"><title>Private WebP integration verification</title>'); return;
@@ -30,7 +30,7 @@ async function serve(isolated = false, corsOnly = false) {
             if (path === '/reset-slow') { state.slowSeen = false; res.writeHead(200).end(); return; }
             if (path === '/slow.wasm') {
                 state.slowSeen = true;
-                const timer = setTimeout(async () => { timers.delete(timer); if (!res.destroyed) res.writeHead(200, { 'Content-Type': 'application/wasm' }).end(await readFile('dist/internal/webp-codec.wasm')); }, 15000);
+                const timer = setTimeout(async () => { timers.delete(timer); if (!res.destroyed) res.writeHead(200, { 'Content-Type': 'application/wasm' }).end(await readFile('dist/webp-codec.wasm')); }, 15000);
                 timers.add(timer); res.once('close', () => { state.slowClosed++; clearTimeout(timer); timers.delete(timer); }); return;
             }
             if (path === '/html.wasm') { res.writeHead(200, { 'Content-Type': 'text/html' }).end('<!doctype html>fallback'); return; }

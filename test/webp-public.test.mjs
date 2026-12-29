@@ -9,5 +9,6 @@ test('public WebP runtime is standalone JS with a guarded browser loader and unc
     const runtime=await readFile('dist/webp-worker-runtime.js','utf8'),map=JSON.parse(await readFile('dist/webp-worker-runtime.js.map','utf8'));
     assert.ok(!/\bimport\s*(?:\(|.*?from)\s*['"](?:module|\.\/webp-codec\.js)['"]/.test(runtime));
     assert.ok(map.sourcesContent.some(s=>s.includes('var ENVIRONMENT_IS_NODE=false;')));
+    await assert.rejects(readFile('dist/internal/webp-codec.wasm'), { code: 'ENOENT' });
     assert.deepEqual(await readFile('dist/webp-codec.wasm'),await readFile('vendor/webp/webp-codec.wasm'));
 });

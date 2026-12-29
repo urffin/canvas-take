@@ -15,6 +15,16 @@
 [AAC WASM / FFmpeg LGPL](../docs/offline-aac.md#distribution-and-source) и
 [UPNG/Pako MIT/Zlib](../docs/apng-export.md#custom-encoders). Пакет не запускает и не рисует вашу анимацию.
 
+## Карты исходников и код зависимостей
+
+С версии 0.15.1 карты исходников поставляются отдельно от npm-пакета.
+Для отладки в [GitHub Releases](https://github.com/urffin/canvas-take/releases) выберите
+версию установленного пакета и скачайте `canvas-take-<версия>-sourcemaps.tar.gz`.
+Прямая ссылка есть в `dist/SOURCE-MAPS.md`. Архив содержит карты с исходным
+кодом, включая изменения Mediabunny, и контрольные суммы SHA-256 для карт и
+JavaScript. Распакуйте архив в корень пакета и подключите нужную карту вручную
+в отладчике. При распространении адаптеров сохраните лицензии и ссылки на исходники.
+
 ## Перенос озвучки из M4A
 
 С версии 0.15.0 функция `importM4aAudio` из `@grundyjs/canvas-take/video/m4a` читает готовую

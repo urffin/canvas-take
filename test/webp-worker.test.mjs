@@ -11,7 +11,7 @@ test('private WebP Worker snapshots configuration, resolves independent URLs laz
     assert.equal(h.workers[0].url, 'https://site.invalid/app/worker.js'); assert.equal(h.workers[0].options.type, 'module');
     assert.equal(h.workers[0].messages[0].data.value.wasmUrl, 'https://site.invalid/app/codec.wasm');
     assert.equal(h.workers[0].messages[0].data.value.codec.quality, 75);
-    assert.equal(h.workers[1].messages[0].data.value.wasmUrl, 'https://test.invalid/internal/webp-codec.wasm');
+    assert.equal(h.workers[1].messages[0].data.value.wasmUrl, 'https://test.invalid/webp-codec.wasm');
     a.dispose(); b.dispose(); assert.equal(h.timers.size, 0);
 });
 test('private WebP Worker rejects invalid configuration/context and pre-abort without acquisition', () => {
@@ -23,7 +23,7 @@ test('private WebP Worker rejects invalid configuration/context and pre-abort wi
 });
 test('WebP Worker normalizes bundler-relative default WASM assets before posting init',()=>{
     const NativeURL=URL;
-    class AssetURL { constructor(value,base){ if(value==='./webp-codec.wasm')return {href:'/_next/static/media/codec.wasm'};return new NativeURL(value,base); } }
+    class AssetURL { constructor(value,base){ if(value==='../webp-codec.wasm')return {href:'/_next/static/media/codec.wasm'};return new NativeURL(value,base); } }
     const h=hostHarness({globals:{URL:AssetURL,document:{baseURI:'https://site.invalid/app/'}}}),e=h.create()({plays:1},context());
     assert.equal(h.workers[0].messages[0].data.value.wasmUrl,'https://site.invalid/_next/static/media/codec.wasm');e.dispose();assert.equal(h.timers.size,0);
 });

@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { writeMapNotice } from './lib/source-maps.mjs';
 import { copyFile, mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { patchWebmMuxer } from './webm-muxer-patch.mjs';
@@ -14,12 +15,12 @@ await buildPrivateWebp(build);
 await build({ entryPoints: ['src/apng.ts', 'src/apng-worker.ts'], outdir: 'dist',
     bundle: true, format: 'esm', platform: 'browser', target: 'es2022' });
 await build({ entryPoints: ['src/apng-worker-runtime.ts'], outdir: 'dist',
-    bundle: true, format: 'esm', platform: 'browser', target: 'es2022', sourcemap: true, minify: true,
+    bundle: true, format: 'esm', platform: 'browser', target: 'es2022', sourcemap: 'external', minify: true,
     plugins: [await apngPlugin()], banner: { js: '/*! Includes modified UPNG (MIT), Pako 2.1.0 (MIT/Zlib). See apng-PROVENANCE.md and apng-sources/. */' } });
 await build({ entryPoints: ['src/internal/apng-controller.ts', 'src/internal/apng-worker.ts'], outdir: 'dist/internal',
     bundle: true, format: 'esm', platform: 'browser', target: 'es2022' });
 await build({ entryPoints: { 'apng-worker-runtime': 'src/apng-worker-runtime.ts', 'apng-batch': 'src/internal/apng-batch.ts' }, outdir: 'dist/internal',
-    bundle: true, format: 'esm', platform: 'browser', target: 'es2022', sourcemap: true, minify: true,
+    bundle: true, format: 'esm', platform: 'browser', target: 'es2022', sourcemap: 'external', minify: true,
     plugins: [await apngPlugin()], banner: { js: '/*! Includes modified UPNG (MIT), Pako 2.1.0 (MIT/Zlib). See apng-PROVENANCE.md and apng-sources/. */' } });
 await copyApngNotices();
 await copyApngNotices('dist');
@@ -51,7 +52,7 @@ await build({
         'internal/video-external-mp4': 'src/internal/video-external-mp4.ts',
         'internal/video-external-webm': 'src/internal/video-external-webm.ts'},
     outdir: 'dist', bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true,
-    sourcemap: true, splitting: true, chunkNames: 'video-container-[hash]',
+    sourcemap: 'external', splitting: true, chunkNames: 'video-container-[hash]',
     plugins: [{name: 'pinned-video-container-transforms', setup(builder) {
         function transform(filter, patch) {
             builder.onLoad({filter}, async ({path}) => ({
@@ -62,7 +63,7 @@ await build({
         transform(/[\\/]media-source\.js$/, patchExternalMediaSource);
         transform(/[\\/]matroska[\\/]matroska-muxer\.js$/, patchWebmMuxer);
     }}],
-    banner: {js: '/*! Includes Mediabunny 1.65.0 (MPL-2.0). Source in video-container-*.js.map; see mediabunny-LICENSE.txt. */'}
+    banner: {js: '/*! Includes Mediabunny 1.65.0 (MPL-2.0). See dist/SOURCE-MAPS.md for source and mediabunny-LICENSE.txt for terms. */'}
 });
 await copyFile('node_modules/mediabunny/LICENSE', 'dist/mediabunny-LICENSE.txt');
 await mkdir('dist/internal/external-video-sources',{recursive:true});
@@ -81,8 +82,8 @@ media-source-patch.mjs is the preferred CanvasTake integration source (MIT).
 Normalize upstream JS to LF, remove its sourceMappingURL comment and invoke
 patchExternalMediaSource(source). It makes close() return the existing closing
 Promise and await onTrackClose work so cancellation cannot close the writer early.
-The modified module remains MPL-2.0 and is included in ../video-container-*.js.map
-sourcesContent. Bundled with esbuild 0.28.2. See ../mediabunny-LICENSE.txt.
+The modified module remains MPL-2.0 and is included in the release source maps
+listed in dist/SOURCE-MAPS.md. Bundled with esbuild 0.28.2. See ../mediabunny-LICENSE.txt.
 `);
 await mkdir('dist/webm-sources',{recursive:true});
 await copyFile('scripts/webm-muxer-patch.mjs','dist/webm-sources/webm-muxer-patch.mjs');
@@ -100,13 +101,13 @@ excludes codec delay/padding from presentation duration and limits staging bytes
 Normalize the pristine JS to LF, remove its sourceMappingURL comment and pass it
 to patchWebmMuxer(source). The transformed module is bundled with esbuild 0.28.2.
 The exact modified module and all other bundled modules are included in
-video-container-*.js.map sourcesContent. See mediabunny-LICENSE.txt.
+the release archive listed in dist/SOURCE-MAPS.md. See mediabunny-LICENSE.txt.
 The CanvasTake transform is MIT; the transformed Mediabunny module remains MPL-2.0.
 `);
 await build({ entryPoints: ['src/video-aac-worker.ts'], outfile: 'dist/video-aac-worker.js', bundle: true,
-    format:'esm',platform:'browser',target:'es2022',minify:true,sourcemap:true,
+    format:'esm',platform:'browser',target:'es2022',minify:true,sourcemap:'external',
     plugins:[{name:'pinned-aac-wasm',setup(build){
-        build.onResolve({filter:/^canvastake:aac-wasm$/},()=>({path:resolve('node_modules/@mediabunny/aac-encoder/dist/modules/build/aac.js'),namespace:'aac-wasm'}));
+        build.onResolve({filter:/^canvastake:aac-wasm$/},()=>({path:'node_modules/@mediabunny/aac-encoder/dist/modules/build/aac.js',namespace:'aac-wasm'}));
         build.onLoad({filter:/.*/,namespace:'aac-wasm'},async ({path})=>{
             const source=await readFile(path,'utf8');
             const marker='Object.defineProperty(exports, "__esModule", { value: true });';
@@ -114,10 +115,12 @@ await build({ entryPoints: ['src/video-aac-worker.ts'], outfile: 'dist/video-aac
             return {contents:source.replace(marker,'').replace('exports.default = Module;','export default Module;'),loader:'js'};
         });
     }}],
-    banner:{js:'/*! Includes @mediabunny/aac-encoder 1.65.0 WASM (MPL-2.0; FFmpeg LGPL-2.1-or-later). See aac-licenses and aac-PROVENANCE.md. */'} });
+    banner:{js:'/*! Includes @mediabunny/aac-encoder 1.65.0 WASM (MPL-2.0; FFmpeg LGPL-2.1-or-later). See aac-licenses, aac-PROVENANCE.md and SOURCE-MAPS.md. */'} });
 await mkdir('dist/aac-licenses',{recursive:true});
 await copyFile('node_modules/@mediabunny/aac-encoder/LICENSE','dist/aac-licenses/MPL-2.0.txt');
 for (const name of await readdir('node_modules/@mediabunny/aac-encoder/licenses/ffmpeg'))
     await copyFile('node_modules/@mediabunny/aac-encoder/licenses/ffmpeg/'+name,'dist/aac-licenses/'+name);
 await copyFile('node_modules/@mediabunny/aac-encoder/README.md','dist/aac-PROVENANCE.md');
 await copyFile('node_modules/@mediabunny/aac-encoder/src/bridge.c','dist/aac-licenses/bridge.c');
+
+await writeMapNotice();
