@@ -29,7 +29,12 @@ assert.equal((await binding.recovery.inspect(binding.key)).publication.status, '
 const warnings = [];
 const warn = console.warn;
 console.warn = (...values) => { warnings.push(values.join(' ')); warn(...values); };
-try { for (const [make, config] of [
+try {
+    const { importM4aAudio } = await import('@grundyjs/canvas-take/video/m4a');
+    const narration = await importM4aAudio(await readFile('test.m4a'));
+    assert.equal(narration.presentationSamples, 24000);
+    assert.equal(narration.durationUs, 500000);
+    for (const [make, config] of [
     [createMp4Muxer, {codec: 'avc1.42E01F', bitstreamFormat: 'avc'}],
     [createWebmMuxer, {codec: 'vp8', bitstreamFormat: 'vp8'}]
 ]) {

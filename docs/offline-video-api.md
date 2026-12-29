@@ -58,6 +58,10 @@ Input frames are snapshotted as owned sRGB RGBA8, composited against `background
 
 ## Prepared audio and synchronization
 
+Use `audio` for PCM or [`audioCopy` for an already encoded track](m4a.md).
+The two options are mutually exclusive. Copy mode always requires matching
+presentation lengths and supports both Blob and external MP4 output.
+
 `PreparedAudio` is planar Float32 PCM with equal, nonempty channel lengths and finite samples in [-1, 1]. SharedArrayBuffer-backed or detached PCM input is rejected. The sample rate/channel count must match the explicit audio config; resampling/mixing/normalization belongs to the caller or a future separate helper. The controller validates and copies the entire source synchronously before the first initialization await. Later caller mutations cannot change the export. Live MediaStreamTrack and AudioContext inputs are not accepted.
 
 The first sample starts at timeline zero. A block's exact position is `sampleOffset / sampleRate`; its microsecond timestamp is derived from that absolute sample index, never accumulated from rounded block lengths. The controller owns interleaving: after each accepted video interval it feeds audio up to that interval's end in bounded blocks. Callers do not need to enqueue the whole audio track first or coordinate two producers. The last audio sample count is `round(videoEndUs * sampleRate / 1e6)`; safe arithmetic is required.

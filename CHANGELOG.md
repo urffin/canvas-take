@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0
+
+- Add `importM4aAudio` in `/video/m4a` and `audioCopy` for copying compatible AAC-LC narration into Blob and external MP4 outputs without re-encoding.
+- Expose the presentation sample count and duration in microseconds. Both exporters reject a mismatched video duration instead of changing the audio.
+
 ## 0.14.0
 
 - Add `writePngZip` in `/zip` to stream numbered PNG files to a `WritableStream`. The writer preserves the original PNG bytes and waits for each write before requesting the next image.

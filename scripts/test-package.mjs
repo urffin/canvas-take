@@ -4,6 +4,7 @@ import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import ffmpeg from 'ffmpeg-static';
 import { createHash } from 'node:crypto';
 import { verifyPackageDocumentation } from './lib/package-documentation.mjs';
 
@@ -33,7 +34,7 @@ try {
     for(const file of ['dist/internal/video-browser-catalog.js','dist/internal/video-browser-catalog.d.ts'])assert.ok(packed.files.some(entry=>entry.path===file),'Missing private browser receiver artifact: '+file);
     for(const name of ['video-browser-results','video-browser-results-types','video-browser-results-ports','video-browser-results-native'])for(const ext of ['js','d.ts'])assert.ok(packed.files.some(entry=>entry.path==='dist/internal/'+name+'.'+ext),'Missing private managed result artifact: '+name+'.'+ext);
     assert.ok(packed.files.some(file => file.path === 'docs/video-recording.md'), 'Missing video verification documentation');
-    for (const file of ['dist/video.js', 'dist/video.d.ts', 'dist/video-webcodecs.js', 'dist/video-webcodecs.d.ts', 'dist/video-mp4.js', 'dist/video-mp4.d.ts', 'dist/video-mp4.js.map', 'dist/mediabunny-LICENSE.txt', 'docs/offline-video-api.md', 'docs/offline-video-adapters.md']) assert.ok(packed.files.some(entry => entry.path === file), 'Missing offline video package file: ' + file);
+    for (const file of ['dist/video-m4a.js', 'dist/video-m4a.d.ts', 'dist/video-m4a.js.map', 'docs/m4a.md', 'dist/video.js', 'dist/video.d.ts', 'dist/video-webcodecs.js', 'dist/video-webcodecs.d.ts', 'dist/video-mp4.js', 'dist/video-mp4.d.ts', 'dist/video-mp4.js.map', 'dist/mediabunny-LICENSE.txt', 'docs/offline-video-api.md', 'docs/offline-video-adapters.md']) assert.ok(packed.files.some(entry => entry.path === file), 'Missing offline video package file: ' + file);
     assert.equal(installed.version, pkg.version);
     for (const path of ['dist/video-browser.js','dist/video-browser.d.ts','dist/video-node.js','dist/video-node.d.ts',
         'dist/internal/video-destination-contract.d.ts','dist/internal/external-video-PROVENANCE.md','docs/external-video.md']) {
@@ -129,6 +130,11 @@ import { createGifWorkerEncoder, type GifWorkerOptions } from '@grundyjs/canvas-
 import { createOfflineVideoExporter, type OfflineVideoOptions } from '@grundyjs/canvas-take/video';
 import { createWebCodecsVideoEncoder } from '@grundyjs/canvas-take/video/webcodecs';
 import { createMp4Muxer } from '@grundyjs/canvas-take/video/mp4';
+import { importM4aAudio } from '@grundyjs/canvas-take/video/m4a';
+async function copyNarration(file: Blob, video: OfflineVideoOptions['video']): Promise<OfflineVideoOptions> {
+    return { video, muxer: createMp4Muxer(), audioCopy: await importM4aAudio(file) };
+}
+void copyNarration;
 import { createWebmMuxer } from '@grundyjs/canvas-take/video/webm';
 import { createWebCodecsAudioEncoder } from '@grundyjs/canvas-take/video/opus';
 import { createAacAudioEncoder, type AacEncoderOptions } from '@grundyjs/canvas-take/video/aac';
@@ -233,6 +239,8 @@ void record;
     }));
     execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(workspace, 'tsconfig.json')], { stdio: 'inherit' });
     execFileSync(process.execPath, [join(workspace, 'output/consumer.js')], { cwd: workspace, stdio: 'inherit' });
+    execFileSync(ffmpeg, ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono',
+        '-t', '0.5', '-c:a', 'aac', join(workspace, 'test.m4a')]);
     execFileSync(process.execPath, [join(workspace, 'video-public-node.mjs')], {cwd: workspace, stdio: 'inherit'});
     console.log(`Packed consumer passed: ${pkg.name}@${pkg.version}`);
 } finally {

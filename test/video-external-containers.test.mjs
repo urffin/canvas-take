@@ -1,3 +1,5 @@
+import {importM4aAudio} from '../dist/video-m4a.js';
+import {createOfflineVideoExporter, createExternalVideoExporter as externalExporter} from '../dist/video.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,writeFile,readdir,unlink,rm,realpath} from 'node:fs/promises';
@@ -120,4 +122,83 @@ for(const kind of ['mp4','webm'])test('real '+kind+' rejects unsupported config 
   assert.equal(report.publication,'not-committed');assert.deepEqual(report.cleanupIssues,[]);assert.equal(destination.stats.liveHandles,0);assert.equal(destination.stats.ownedBytes,0);assert.equal(destination.stats.commits,0);assert.deepEqual(await readdir(directory),[]);
   if(scenario==='unsupported')assert.equal(destination.stats.stages.length,0);
  }}finally{await cleanup(directory);}
+});
+
+async function makeM4a(directory, rate, channels, options = []) {
+    const path = join(directory, 'audio.m4a');
+    await run(ffmpeg, ['-nostdin', '-v', 'error', '-y', '-f', 'lavfi', '-i',
+        'sine=frequency=550:duration=1.5:sample_rate=' + rate, '-ac', String(channels), '-c:a', 'aac', ...options, path]);
+    return path;
+}
+
+async function extractAudio(path, format) {
+    const { stdout } = await run(ffmpeg, ['-nostdin', '-v', 'error', '-xerror', '-i', path,
+        '-map', '0:a:0', ...(format === 'adts' ? ['-c:a', 'copy'] : []), '-f', format, 'pipe:1'], { encoding: 'buffer' });
+    assert.ok(stdout.length > 1024);
+    return stdout;
+}
+
+for (const [rate, channels] of [[44100, 1], [48000, 2]]) {
+    test('M4A copy ' + rate + ': independent packet and PCM parity for Blob and external MP4', async () => {
+        const directory = await mkdtemp(join(tmpdir(), 'canvastake-copy-'));
+        try {
+            const path = await makeM4a(directory, rate, channels);
+            const bytes = await readFile(path);
+            const pending = importM4aAudio(channels === 1 ? bytes : new Blob([bytes]), { maxInputBytes: bytes.length });
+            bytes.fill(0);
+            const audioCopy = await pending;
+            assert.equal(audioCopy.config.sampleRate, rate);
+            assert.equal(audioCopy.config.numberOfChannels, channels);
+            assert.equal(audioCopy.durationUs, durationUs);
+            assert.equal(audioCopy.presentationSamples, rate * 1.5);
+            const adts = await extractAudio(path, 'adts'), pcm = await extractAudio(path, 's16le');
+            for (const toFile of [false, true]) {
+                const output = join(directory, toFile ? 'external.mp4' : 'blob.mp4');
+                const options = { video: await coded('mp4'), audioCopy, maxAudioInputBytes: bytes.length };
+                const e = toFile ? externalExporter({ ...options, muxer: createMp4Muxer({ output: 'external' }),
+                    destination: fileDestination(output) }) : await createOfflineVideoExporter({ ...options, muxer: createMp4Muxer() });
+                try {
+                    await e.ready;
+                    await frames(e);
+                    const result = await e.finish();
+                    assert.equal(result.audioPresentationSamples, rate * 1.5);
+                    if (toFile) assert.equal((await e.closed).publication, 'committed');
+                    else await writeFile(output, new Uint8Array(await result.blob.arrayBuffer()));
+                } finally { e.dispose(); }
+                assert.ok(adts.equals(await extractAudio(output, 'adts')), 'AAC packets changed');
+                assert.ok(pcm.equals(await extractAudio(output, 's16le')), 'decoded samples changed');
+                await decode(output, 'mp4');
+            }
+        } finally { await cleanup(directory); }
+    });
+}
+
+test('M4A copy rejects wrong input, unsupported edits, ambiguous sources, limits and mismatched timelines', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'canvastake-copy-'));
+    try {
+        const bytes = await readFile(await makeM4a(directory, 48000, 1));
+        await assert.rejects(importM4aAudio(bytes, { maxInputBytes: bytes.length - 1 }), /maxInputBytes/);
+        await assert.rejects(importM4aAudio(bytes, { signal: AbortSignal.abort() }), { name: 'AbortError' });
+        await assert.rejects(importM4aAudio(bytes.subarray(0, 27)), /M4A/);
+        const invalid = Buffer.from(bytes);
+        const position = invalid.indexOf('elst');
+        assert.ok(position > 0);
+        invalid.writeUInt32BE(2, position + 8);
+        await assert.rejects(importM4aAudio(invalid), /single edit/);
+        await assert.rejects(importM4aAudio(await readFile(await makeM4a(directory, 32000, 1))), /44.1/);
+        const audioCopy = await importM4aAudio(new Uint8Array(bytes).buffer);
+        const options = { video: await coded('mp4'), audioCopy, muxer: createMp4Muxer() };
+        await assert.rejects(createOfflineVideoExporter({ ...options, audio: {} }), /either/);
+        await assert.rejects(createOfflineVideoExporter({ ...options, maxAudioInputBytes: 10 }), /maxAudioInputBytes/);
+        await assert.rejects(createOfflineVideoExporter({ ...options, video: await coded('webm'), muxer: createWebmMuxer() }),
+            { name: 'NotSupportedError' });
+        for (const delta of [-100, 100]) {
+            const e = await createOfflineVideoExporter(options);
+            try {
+                const frame = e.addFrame(canvas, { timestampUs: 0, durationUs: durationUs + delta });
+                if (delta > 0) await assert.rejects(frame, /shorter/);
+                else { await frame; await assert.rejects(e.finish(), /longer/); }
+            } finally { e.dispose(); }
+        }
+    } finally { await cleanup(directory); }
 });

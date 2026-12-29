@@ -14,6 +14,17 @@ Independent TypeScript library for HTML canvas recording with audio and offline 
 npm install @grundyjs/canvas-take
 ```
 
+## Copy narration from M4A
+
+Since 0.15.0, you can [end a video at the last sample of an M4A track](docs/m4a.md).
+Pass the imported track as `audioCopy` to either MP4 exporter. Compatible AAC-LC
+packets are preserved without re-encoding.
+
+```js
+import { importM4aAudio } from '@grundyjs/canvas-take/video/m4a';
+const audioCopy = await importM4aAudio(file);
+```
+
 ## PNG frames and shared timing
 
 Since 0.13.0, you can reuse one renderer across offline formats.

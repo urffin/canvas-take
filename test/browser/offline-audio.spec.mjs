@@ -1,7 +1,31 @@
 import {test,expect} from '@playwright/test';
-import {writeFile} from 'node:fs/promises';
+import {readFile, writeFile} from 'node:fs/promises';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import ffmpeg from 'ffmpeg-static';
 import {readAudioLayout,decodeOfflineAudio,bestLag,toneStarts} from './helpers/offline-audio.mjs';
 import {makeOfflinePcm} from './helpers/offline-audio-input.mjs';
+
+test('copy M4A into H.264 MP4 without an AAC encoder', async ({page}, testInfo) => {
+    const source = testInfo.outputPath('source.m4a');
+    await promisify(execFile)(ffmpeg, ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+        'sine=frequency=550:duration=0.5:sample_rate=48000', '-c:a', 'aac', source]);
+    await page.goto('/');
+    const result = await page.evaluate(async data => {
+        const { copyNarration } = await import('/m4a.js');
+        return copyNarration(new File([new Uint8Array(data)], 'source.m4a'));
+    }, [...await readFile(source)]);
+    expect(result.samples).toBe(24000);
+    if (result.unsupported) {
+        expect(testInfo.project.name, result.unsupported).not.toBe('chromium');
+        test.skip(true, result.unsupported);
+    }
+    expect(result.durationUs).toBe(500000);
+    expect(result.frames).toBe(10);
+    const layout = readAudioLayout(Buffer.from(result.bytes));
+    expect(layout.presentationSamples).toBe(24000);
+    expect(layout.leading).toBe(1024);
+});
 
 async function exportAv(page,options){
     await page.goto('/');

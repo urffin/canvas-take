@@ -15,6 +15,13 @@
 [AAC WASM / FFmpeg LGPL](../docs/offline-aac.md#distribution-and-source) и
 [UPNG/Pako MIT/Zlib](../docs/apng-export.md#custom-encoders). Пакет не запускает и не рисует вашу анимацию.
 
+## Перенос озвучки из M4A
+
+С версии 0.15.0 функция `importM4aAudio` из `@grundyjs/canvas-take/video/m4a` читает готовую
+дорожку AAC-LC. Передайте результат в параметре `audioCopy` при экспорте
+MP4 в память или во внешний файл. Звук сохраняется без перекодирования.
+[Пример с подгонкой последнего кадра под длительность озвучки](../docs/m4a.md).
+
 ## Установка
 
 ```sh

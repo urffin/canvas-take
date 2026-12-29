@@ -46,6 +46,8 @@ for (const [dir, pattern] of [['dist', /^video-container-[A-Z0-9]+\.js(?:\.map)?
 }
 await build({
     entryPoints: {'video-mp4': 'src/video-mp4.ts', 'video-webm': 'src/video-webm.ts',
+        'video-m4a': 'src/video-m4a.ts',
+        'internal/video-external-target': 'src/internal/video-external-target.ts',
         'internal/video-external-mp4': 'src/internal/video-external-mp4.ts',
         'internal/video-external-webm': 'src/internal/video-external-webm.ts'},
     outdir: 'dist', bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true,

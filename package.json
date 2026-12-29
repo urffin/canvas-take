@@ -1,7 +1,7 @@
 {
   "name": "@grundyjs/canvas-take",
-  "version": "0.14.0",
-  "description": "Record canvas video with audio, stream PNG sequences to ZIP or export H.264/AAC MP4, VP8/Opus WebM, GIF, APNG and animated WebP on a shared offline timeline",
+  "version": "0.15.0",
+  "description": "Record canvas video, copy M4A narration into MP4, stream PNG frames to ZIP or export H.264/AAC MP4, VP8/Opus WebM, GIF, APNG and animated WebP on a shared offline timeline",
   "type": "module",
   "files": [
     "dist",
@@ -19,6 +19,7 @@
     "docs/offline-video-adapters.md",
     "docs/external-video.md",
     "docs/offline-aac.md",
+    "docs/m4a.md",
     "docs/offline-webm.md",
     "docs/apng-export.md",
     "docs/webp-export.md",
@@ -77,6 +78,11 @@
       "types": "./dist/video-opus.d.ts",
       "import": "./dist/video-opus.js",
       "default": "./dist/video-opus.js"
+    },
+    "./video/m4a": {
+      "types": "./dist/video-m4a.d.ts",
+      "import": "./dist/video-m4a.js",
+      "default": "./dist/video-m4a.js"
     },
     "./video/aac": {
       "types": "./dist/video-aac.d.ts",
@@ -196,6 +202,7 @@
     "mp4",
     "h264",
     "aac",
+    "m4a",
     "webm",
     "vp8",
     "opus",

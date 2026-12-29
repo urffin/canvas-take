@@ -1,3 +1,4 @@
+import { snapshotAudio } from './internal/video-audio-input.js';
 import { blendRange } from './internal/rgba.js';
 
 export { createExternalVideoExporter } from './internal/video-external.js';
@@ -160,7 +161,22 @@ export interface OfflineVideoProgress {
     /** Known only after container finalization in the first implementation. */
     readonly outputBytes?: number;
 }
+/** A fresh cursor per export. Supply complete encoded packets in timeline order. */
+export interface AudioCopyReader {
+    writeUntil(presentationSamples: number): Promise<void>;
+    flush(): Promise<void>;
+    dispose(): void;
+}
+export interface AudioCopySource {
+    readonly config: AudioEncodeConfig;
+    readonly presentationSamples: number;
+    readonly durationUs: number;
+    readonly byteLength: number;
+    create(context: EncoderContext): Awaitable<AudioCopyReader>;
+}
 export interface OfflineVideoOptions {
+    /** Copy an existing track with exact duration. Mutually exclusive with audio. */
+    readonly audioCopy?: AudioCopySource;
     readonly video: { readonly encoder: VideoEncoderFactory; readonly config: VideoEncodeConfig };
     readonly audio?: { readonly encoder: AudioEncoderFactory; readonly config: AudioEncodeConfig;
         readonly source: PreparedAudio; readonly endPolicy: 'error' | 'trim-or-pad' };
@@ -229,25 +245,8 @@ function snapshot(options: OfflineVideoOptions) {
     if (background.length !== 3 || background.some(n => !Number.isInteger(n) || n < 0 || n > 255)) throw new RangeError('background must contain three RGB bytes');
     const format = Object.freeze({ mimeType: text(options.muxer.format.mimeType, 'mimeType').trim().toLowerCase(), extension: text(options.muxer.format.extension, 'extension') });
     if (!format.mimeType.startsWith('video/')) throw new TypeError('muxer MIME must be video/*');
-    let audioConfig: AudioEncodeConfig | undefined, planes: Float32Array[] = [], sourceLength = 0;
-    const a = options.audio;
-    if (a) {
-        if (a.endPolicy !== 'error' && a.endPolicy !== 'trim-or-pad') throw new TypeError('audio.endPolicy must be error or trim-or-pad');
-        audioConfig = Object.freeze({ codec: text(a.config.codec, 'audio.codec'), bitstreamFormat: text(a.config.bitstreamFormat, 'audio.bitstreamFormat'),
-            sampleRate: integer(a.config.sampleRate, 'sampleRate', 1), numberOfChannels: integer(a.config.numberOfChannels, 'numberOfChannels', 1), bitrate: integer(a.config.bitrate, 'audio.bitrate', 1) });
-        if (a.source.sampleRate !== audioConfig.sampleRate || a.source.channels.length !== audioConfig.numberOfChannels) throw new RangeError('PCM configuration mismatch');
-        sourceLength = integer(a.source.channels[0]?.length, 'PCM sample count', 1);
-        const bytes = integer(sourceLength * audioConfig.numberOfChannels * 4, 'PCM byte size', 1);
-        if (limits.maxAudioInputBytes !== undefined && bytes > limits.maxAudioInputBytes) throw new RangeError('maxAudioInputBytes exceeded');
-        for (const plane of a.source.channels) {
-            if (!(plane instanceof Float32Array) || !(plane.buffer instanceof ArrayBuffer) || plane.length !== sourceLength) throw new TypeError('PCM channels must be equal-length nonshared Float32Arrays');
-            if (plane.some(sample => !Number.isFinite(sample) || sample < -1 || sample > 1)) throw new RangeError('PCM samples must be finite in [-1, 1]');
-        }
-        if (audioConfig.numberOfChannels * 4 > limits.maxPendingBytes) throw new RangeError('maxPendingBytes cannot hold one audio sample');
-        planes = a.source.channels.map(plane => plane.slice());
-    }
-    return { limits: Object.freeze(limits), videoConfig, audioConfig, planes, sourceLength, background,
-        videoFactory: options.video.encoder, audioFactory: a?.encoder, audioPolicy: a?.endPolicy,
+    return { limits: Object.freeze(limits), videoConfig, background, ...snapshotAudio(options, limits),
+        videoFactory: options.video.encoder,
         muxerFactory: options.muxer, format, signal: options.signal, onProgress: options.onProgress, totalFrames: options.totalFrames };
 }
 
@@ -257,7 +256,7 @@ export async function createOfflineVideoExporter(options: OfflineVideoOptions): 
     const cfg = snapshot(options); // Includes the PCM copy, before the first await.
     const controller = new AbortController(), cancelled = deferred<never>();
     let state: OfflineVideoState | 'initializing' = 'initializing', failure: unknown;
-    let muxer: OfflineVideoMuxer | undefined, video: OfflineVideoEncoder | undefined, audio: OfflineAudioEncoder | undefined;
+    let muxer: OfflineVideoMuxer | undefined, video: OfflineVideoEncoder | undefined, audio: OfflineAudioEncoder | AudioCopyReader | undefined;
     const owned = new Set<{ dispose(): void }>(), disposed = new WeakSet<{ dispose(): void }>();
     let frames = 0, submittedFrames = 0, duration = 0, samples = 0, videoPackets = 0, audioPackets = 0, encodedBytes = 0;
     let videoSeen = 0, videoOutputEnd = 0, audioOutputStart: number | undefined, audioOutputEnd: number | undefined;
@@ -283,7 +282,7 @@ export async function createOfflineVideoExporter(options: OfflineVideoOptions): 
     function cleanup(): void {
         cfg.signal?.removeEventListener('abort', onAbort);
         for (const instance of owned) release(instance);
-        owned.clear(); cfg.planes.length = 0; expectedVideo.clear();
+        owned.clear(); cfg.audioCopy = undefined; cfg.planes.length = 0; expectedVideo.clear();
         tracks.video.config = tracks.audio.config = undefined;
         muxer = undefined; video = undefined; audio = undefined;
     }
@@ -415,6 +414,14 @@ export async function createOfflineVideoExporter(options: OfflineVideoOptions): 
     }
     async function feedAudio(target: number): Promise<void> {
         if (!audio || !cfg.audioConfig) return;
+        const input = audio;
+        if (cfg.audioCopy) {
+            if (!('writeUntil' in input)) throw protocol('missing audio copy reader');
+            await invoke('audio copy.writeUntil', () => input.writeUntil(target));
+            samples = target;
+            return;
+        }
+        if (!('encodeAudio' in input)) throw protocol('missing audio encoder');
         const channels = cfg.audioConfig.numberOfChannels, rate = cfg.audioConfig.sampleRate;
         const blockSize = Math.min(2048, Math.floor(cfg.limits.maxPendingBytes / (channels * 4)));
         let blocks = 0;
@@ -426,7 +433,7 @@ export async function createOfflineVideoExporter(options: OfflineVideoOptions): 
                 if (offset < cfg.sourceLength) data.set(plane.subarray(offset, Math.min(offset + size, cfg.sourceLength)));
                 return data;
             });
-            await invoke('audio encoder.encodeAudio', () => audio!.encodeAudio(Object.freeze({ sampleRate: rate, sampleOffset: offset, timestampUs: rounded(offset, 1_000_000, rate), channels: channelsData })));
+            await invoke('audio encoder.encodeAudio', () => input.encodeAudio(Object.freeze({ sampleRate: rate, sampleOffset: offset, timestampUs: rounded(offset, 1_000_000, rate), channels: channelsData })));
             samples += size;
             if (++blocks % 8 === 0) await wait(new Promise<void>(resolve => setTimeout(resolve, 0)));
         }
@@ -438,7 +445,7 @@ export async function createOfflineVideoExporter(options: OfflineVideoOptions): 
         const muxerConfig: MuxerConfig = Object.freeze({ video: cfg.videoConfig, ...(cfg.audioConfig ? { audio: cfg.audioConfig } : {}) });
         for (const [name, check] of [
             ['video', () => cfg.videoFactory.checkSupport(cfg.videoConfig)],
-            ...(cfg.audioConfig ? [['audio', () => cfg.audioFactory!.checkSupport(cfg.audioConfig!)]] : []),
+            ...(cfg.audioFactory ? [['audio', () => cfg.audioFactory!.checkSupport(cfg.audioConfig!)]] : []),
             ['muxer', () => cfg.muxerFactory.checkSupport(muxerConfig)]
         ] as [string, () => Promise<Support>][]) {
             const support = await invoke(`${name}.checkSupport`, check);
@@ -448,7 +455,10 @@ export async function createOfflineVideoExporter(options: OfflineVideoOptions): 
         const context: SessionContext = Object.freeze({ signal: controller.signal, maxPendingInputs: cfg.limits.maxPendingInputs, maxPendingBytes: cfg.limits.maxPendingBytes });
         muxer = await acquire('muxer.create', ['write', 'finalize'], () => cfg.muxerFactory.create(muxerConfig, Object.freeze({ ...context, ...(cfg.limits.maxOutputBytes === undefined ? {} : { maxOutputBytes: cfg.limits.maxOutputBytes }) })));
         video = await acquire('video encoder.create', ['encodeFrame', 'flush'], () => cfg.videoFactory.create(cfg.videoConfig, Object.freeze({ ...context, output: sink('video') })));
-        if (cfg.audioConfig) audio = await acquire('audio encoder.create', ['encodeAudio', 'flush'], () => cfg.audioFactory!.create(cfg.audioConfig!, Object.freeze({ ...context, output: sink('audio') })));
+        if (cfg.audioCopy) {
+            audio = await acquire('audio copy.create', ['writeUntil', 'flush'],
+                () => cfg.audioCopy!.create(Object.freeze({ ...context, output: sink('audio') })));
+        } else if (cfg.audioConfig) audio = await acquire('audio encoder.create', ['encodeAudio', 'flush'], () => cfg.audioFactory!.create(cfg.audioConfig!, Object.freeze({ ...context, output: sink('audio') })));
         await queueIdle(); guard(); state = 'ready';
     } catch (error) { if (!terminal()) end('failed', error); throw failure ?? error; }
 
