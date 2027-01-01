@@ -5,6 +5,7 @@ import {createMp4Muxer} from '@grundyjs/canvas-take/video/mp4';
 import {createWebmMuxer} from '@grundyjs/canvas-take/video/webm';
 import {openBrowserVideoResultStore} from '@grundyjs/canvas-take/video/browser';
 import {provisionNodeVideoDestination} from '@grundyjs/canvas-take/video/node';
+import {importAudio, createFfmpegAudioDecoder} from '@grundyjs/canvas-take/audio';
 
 assert.equal(typeof createExternalVideoExporter, 'function');
 await assert.rejects(openBrowserVideoResultStore({scopeId: '00000000-0000-4000-8000-000000000001', mode: 'reopen'}),
@@ -32,6 +33,11 @@ console.warn = (...values) => { warnings.push(values.join(' ')); warn(...values)
 try {
     const { importM4aAudio } = await import('@grundyjs/canvas-take/video/m4a');
     const narration = await importM4aAudio(await readFile('test.m4a'));
+    const pcm = await importAudio(await readFile('test.m4a'), {decoder: createFfmpegAudioDecoder(process.argv[2])});
+    assert.equal(pcm.presentationSamples, narration.presentationSamples);
+    assert.equal(pcm.durationUs, narration.durationUs);
+    assert.equal(pcm.channels.length, 1);
+    assert.ok(pcm.channels[0].every(sample => Math.abs(sample) < 0.001));
     assert.equal(narration.presentationSamples, 24000);
     assert.equal(narration.durationUs, 500000);
     for (const [make, config] of [

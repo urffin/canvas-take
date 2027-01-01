@@ -25,6 +25,20 @@ and SHA-256 checksums for both maps and JavaScript. Extract it at the package
 root and attach the matching map manually in your debugger. Keep the notices
 and source links when redistributing the adapters.
 
+## Import audio as PCM
+
+Decode WAV, MP3, M4A, Ogg or WebM into a mono or stereo `PreparedAudio` source.
+The [audio importer](docs/audio.md) uses Web Audio in browsers and an installed
+FFmpeg executable in Node.js. Format support depends on the decoder.
+
+```js
+import { importAudio } from '@grundyjs/canvas-take/audio';
+const source = await importAudio(file, { sampleRate: 48000 });
+```
+
+Pass `source` as `audio.source` to an offline or external video exporter.
+Use `source.durationUs` for the end of the last video frame.
+
 ## Copy narration from M4A
 
 Since 0.15.0, you can [end a video at the last sample of an M4A track](docs/m4a.md).

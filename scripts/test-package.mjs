@@ -18,10 +18,11 @@ const run = (args, cwd) => execFileSync(process.execPath, [npm, ...args], {
 });
 try {
     const [packed] = JSON.parse(run(['pack', '--json', '--pack-destination', workspace], root));
-    for (const path of ['dist/zip.js', 'dist/zip.d.ts', 'docs/png-zip/README.md', 'docs/png-zip/example.ts',
+    for (const path of ['dist/audio.js', 'dist/audio.d.ts', 'dist/audio-node.js', 'dist/audio-node.d.ts', 'docs/audio.md',
+        'dist/zip.js', 'dist/zip.d.ts', 'docs/png-zip/README.md', 'docs/png-zip/example.ts',
         'dist/png.js', 'dist/png.d.ts', 'dist/timeline.js', 'dist/timeline.d.ts',
         'docs/png-sequence/README.md', 'docs/png-sequence/example.ts', 'examples/png.html']) {
-        assert.ok(packed.files.some(file => file.path === path), 'Missing PNG/timeline/ZIP file: ' + path);
+        assert.ok(packed.files.some(file => file.path === path), 'Missing packaged file: ' + path);
     }
     assert.equal(packed.filename, packed.filename.split(/[\\/]/).at(-1));
     for (const required of ['dist/index.js', 'dist/index.d.ts', 'dist/gif.js', 'dist/gif.d.ts', 'dist/gifenc.js', 'dist/gifenc.d.ts', 'dist/gifenc-LICENSE.txt', 'dist/gif-worker.js', 'dist/gif-worker.d.ts', 'dist/gif-worker-runtime.js', 'docs/gif-encoder.md', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
@@ -123,6 +124,15 @@ import { createOfflineVideoExporter, type OfflineVideoOptions } from '@grundyjs/
 import { createWebCodecsVideoEncoder } from '@grundyjs/canvas-take/video/webcodecs';
 import { createMp4Muxer } from '@grundyjs/canvas-take/video/mp4';
 import { importM4aAudio } from '@grundyjs/canvas-take/video/m4a';
+import { importAudio, createFfmpegAudioDecoder, type AudioDecoderAdapter, type ImportedAudio } from '@grundyjs/canvas-take/audio';
+import type { PreparedAudio } from '@grundyjs/canvas-take/video';
+async function decodeAudio(input: Uint8Array, decoder: AudioDecoderAdapter = createFfmpegAudioDecoder()): Promise<PreparedAudio> {
+    const source: ImportedAudio = await importAudio(input, { decoder, sampleRate: 48000 });
+    // @ts-expect-error Only the output rates supported by the video codecs are offered.
+    void importAudio(input, { sampleRate: 8000 });
+    return source;
+}
+void decodeAudio;
 async function copyNarration(file: Blob, video: OfflineVideoOptions['video']): Promise<OfflineVideoOptions> {
     return { video, muxer: createMp4Muxer(), audioCopy: await importM4aAudio(file) };
 }
@@ -233,7 +243,7 @@ void record;
     execFileSync(process.execPath, [join(workspace, 'output/consumer.js')], { cwd: workspace, stdio: 'inherit' });
     execFileSync(ffmpeg, ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono',
         '-t', '0.5', '-c:a', 'aac', join(workspace, 'test.m4a')]);
-    execFileSync(process.execPath, [join(workspace, 'video-public-node.mjs')], {cwd: workspace, stdio: 'inherit'});
+    execFileSync(process.execPath, [join(workspace, 'video-public-node.mjs'), ffmpeg], {cwd: workspace, stdio: 'inherit'});
     console.log(`Packed consumer passed: ${pkg.name}@${pkg.version}`);
 } finally {
     const parent = await realpath(tmpdir());

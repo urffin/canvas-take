@@ -1,3 +1,4 @@
+import {inspectLayout, requireFormat} from './internal/m4a-layout.js';
 import { BufferSource, EncodedPacketSink, Input, MP4 } from 'mediabunny';
 import type { AudioCopySource, EncoderContext } from './video.js';
 
@@ -5,54 +6,6 @@ export interface M4aImportOptions {
     readonly signal?: AbortSignal;
     /** Total input file size, including metadata. Checked before copying. */
     readonly maxInputBytes?: number;
-}
-
-function requireFormat(ok: unknown, reason: string): asserts ok {
-    if (!ok) throw new DOMException('M4A: ' + reason, 'NotSupportedError');
-}
-
-// The packet API applies only the first edit and does not expose its end.
-// Reject layouts whose presentation cannot be inferred from packet times.
-function inspectLayout(file: DataView) {
-    function box(parent: DataView, name: string, required = true) {
-        let found: DataView | undefined;
-        for (let p = 0; p < parent.byteLength;) {
-            requireFormat(p + 8 <= parent.byteLength, 'truncated box');
-            const length = parent.getUint32(p);
-            const header = length === 1 ? 16 : 8;
-            requireFormat(p + header <= parent.byteLength, 'truncated size');
-            const size = length === 1 ? Number(parent.getBigUint64(p + 8)) : length || parent.byteLength - p;
-            requireFormat(size >= header && p + size <= parent.byteLength, 'invalid box length');
-            const type = String.fromCharCode(...new Uint8Array(parent.buffer, parent.byteOffset + p + 4, 4));
-            if (type === name) {
-                requireFormat(!found, 'multiple ' + name + ' boxes');
-                found = new DataView(parent.buffer, parent.byteOffset + p + header, size - header);
-            }
-            p += size;
-        }
-        requireFormat(found || !required, 'missing ' + name);
-        return found;
-    }
-    const movie = box(file, 'moov')!;
-    requireFormat(!box(movie, 'mvex', false) && !box(file, 'moof', false), 'fragmented files are unsupported');
-    const track = box(movie, 'trak')!;
-    const table = box(box(box(track, 'mdia')!, 'minf')!, 'stbl')!;
-    const descriptions = box(table, 'stsd')!;
-    requireFormat(descriptions.getUint32(4) === 1 && descriptions.getUint32(12) === 0x6d703461,
-        'expected one unencrypted mp4a description');
-    const count = box(table, 'stsz')!.getUint32(8);
-    requireFormat(count > 0 && count <= file.byteLength, 'invalid packet count');
-    const edits = box(track, 'edts', false);
-    if (!edits) return { count, leading: 0 };
-    const edit = box(edits, 'elst')!, version = edit.getUint8(0);
-    requireFormat(version <= 1 && edit.getUint32(4) === 1, 'expected a single edit');
-    const ticks = version ? Number(edit.getBigUint64(8)) : edit.getUint32(8);
-    const leading = version ? Number(edit.getBigInt64(16)) : edit.getInt32(12);
-    const header = box(movie, 'mvhd')!;
-    const scale = header.getUint32(header.getUint8(0) === 1 ? 20 : 12);
-    requireFormat(scale && Number.isSafeInteger(ticks) && ticks > 0 && Number.isSafeInteger(leading) &&
-        leading >= 0 && edit.getUint32(version ? 24 : 16) === 65536, 'unsupported edit rate or interval');
-    return { count, leading, ticks, scale };
 }
 
 /** Import a single continuous AAC-LC track. No decoding or audio encoder required. */

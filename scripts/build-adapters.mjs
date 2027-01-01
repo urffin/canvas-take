@@ -8,6 +8,10 @@ import { apngPlugin, copyApngNotices } from './apng-build.mjs';
 import { buildPrivateWebp } from './webp-build.mjs';
 // Node-only implementation stays outside browser entry graphs.
 await mkdir('dist/internal',{recursive:true});
+for (const suffix of ['mjs', 'd.mts']) {
+    const file = 'internal/audio-ffmpeg.' + suffix;
+    await copyFile('src/' + file, 'dist/' + file);
+}
 await copyFile('src/internal/video-file-node.mjs','dist/internal/video-file-node.mjs');
 await copyFile('src/internal/video-file-node.d.mts','dist/internal/video-file-node.d.mts');
 await buildPrivateWebp(build);

@@ -21,6 +21,7 @@
     "docs/external-video.md",
     "docs/offline-aac.md",
     "docs/m4a.md",
+    "docs/audio.md",
     "docs/offline-webm.md",
     "docs/apng-export.md",
     "docs/webp-export.md",
@@ -32,6 +33,14 @@
     "docs/drafts"
   ],
   "exports": {
+    "./audio": {
+      "node": {
+        "types": "./dist/audio-node.d.ts",
+        "default": "./dist/audio-node.js"
+      },
+      "types": "./dist/audio.d.ts",
+      "default": "./dist/audio.js"
+    },
     "./zip": {
       "types": "./dist/zip.d.ts",
       "import": "./dist/zip.js",
@@ -142,7 +151,7 @@
   "scripts": {
     "dev": "npm run build && node examples/server.cjs",
     "build": "tsc -p tsconfig.json && node scripts/build-adapters.mjs",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "test": "npm run build && node --test --test-concurrency=2 test/*.test.mjs",
     "release:maps": "node scripts/source-maps.mjs",
     "prepack": "npm run build",
     "prepublishOnly": "npm test",
