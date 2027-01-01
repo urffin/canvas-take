@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0
+
+- Add macOS support to `/video/node` for MP4 and WebM export to a controlled local directory on Node.js 22 and 24. Browser recording, browser export and codec requirements are unchanged.
+- Document how to resolve trusted paths with `realpath` on macOS and test file export and package installation on macOS in CI.
+- Update the insertion sort and BFS examples for current AlgiViz builds. Run `npm run dev` from the repository to build and serve the examples.
+
 ## 0.15.1
 
 - Publish JavaScript source maps as a separate versioned GitHub Release asset. The npm package includes download instructions and keeps the existing license and rebuild notices.
