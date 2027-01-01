@@ -39,6 +39,25 @@ const source = await importAudio(file, { sampleRate: 48000 });
 Pass `source` as `audio.source` to an offline or external video exporter.
 Use `source.durationUs` for the end of the last video frame.
 
+## Mix PCM tracks
+
+Use [`mixAudio`](docs/audio.md#mix-pcm-tracks) to combine narration, background
+audio and timed cues. All sources must use the same sample rate. Mixing runs
+in JavaScript without playback or an external decoder.
+
+```js
+import { importAudio, mixAudio } from '@grundyjs/canvas-take/audio';
+const voice = await importAudio(voiceFile);
+const background = await importAudio(backgroundFile);
+const source = mixAudio([
+    { source: voice, startUs: 500_000 },
+    { source: background, gain: 0.15, loop: true, fadeOutUs: 500_000 }
+], { durationUs: voice.durationUs + 1_000_000 });
+```
+
+Pass the mix to `audio.source`. If `source.clippedSamples` is nonzero, lower
+the gains and mix again.
+
 ## Copy narration from M4A
 
 Since 0.15.0, you can [end a video at the last sample of an M4A track](docs/m4a.md).

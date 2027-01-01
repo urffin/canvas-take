@@ -125,12 +125,18 @@ import { createWebCodecsVideoEncoder } from '@grundyjs/canvas-take/video/webcode
 import { createMp4Muxer } from '@grundyjs/canvas-take/video/mp4';
 import { importM4aAudio } from '@grundyjs/canvas-take/video/m4a';
 import { importAudio, createFfmpegAudioDecoder, type AudioDecoderAdapter, type ImportedAudio } from '@grundyjs/canvas-take/audio';
+import { mixAudio, type AudioMixTrack, type AudioMixOptions, type MixedAudio } from '@grundyjs/canvas-take/audio';
 import type { PreparedAudio } from '@grundyjs/canvas-take/video';
 async function decodeAudio(input: Uint8Array, decoder: AudioDecoderAdapter = createFfmpegAudioDecoder()): Promise<PreparedAudio> {
     const source: ImportedAudio = await importAudio(input, { decoder, sampleRate: 48000 });
     // @ts-expect-error Only the output rates supported by the video codecs are offered.
     void importAudio(input, { sampleRate: 8000 });
-    return source;
+    const track: AudioMixTrack = {source, gain: 0.5, fadeInUs: 10000};
+    const options: AudioMixOptions = {durationUs: source.durationUs, clipping: 'error'};
+    const mix: MixedAudio = mixAudio([track], options);
+    // @ts-expect-error The mixer supports mono and stereo.
+    mixAudio([track], {numberOfChannels: 6});
+    return mix;
 }
 void decodeAudio;
 async function copyNarration(file: Blob, video: OfflineVideoOptions['video']): Promise<OfflineVideoOptions> {

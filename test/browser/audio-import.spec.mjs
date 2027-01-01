@@ -34,6 +34,34 @@ test('resample WAV to PCM and encode an MP4 ending at the last sample', async ({
     expect(decoded.presentation[0].some(v => Math.abs(v) > 0.08)).toBe(true);
 });
 
+test('a delayed second track raises the level halfway through the exported AAC audio', async ({page}, testInfo) => {
+    await page.goto('/');
+    const result = await page.evaluate(async data => {
+        const {importAudio, mixAudio} = await import('/dist/audio.js');
+        const {encodePcm} = await import('/m4a.js');
+        const source = await importAudio(new Uint8Array(data));
+        const mixed = mixAudio([{source, gain: 0.25}, {source, gain: 0.5, startUs: 250000}],
+            {durationUs: source.durationUs, clipping: 'error'});
+        return encodePcm(mixed);
+    }, await tone(testInfo, 'wav', 'pcm_s16le'));
+    expect(result.samples).toBe(24000);
+    if (result.unsupported) {
+        expect(testInfo.project.name, result.unsupported).not.toBe('chromium');
+        test.skip(true, result.unsupported);
+    }
+    const path = testInfo.outputPath('mix.mp4');
+    const bytes = Buffer.from(result.bytes);
+    await writeFile(path, bytes);
+    const layout = readAudioLayout(bytes);
+    expect(layout.presentationSamples).toBe(24000);
+    const {presentation: [pcm], videoFrames} = await decodeOfflineAudio(path, 1, layout);
+    expect(videoFrames).toHaveLength(10);
+    expect(pcm).toHaveLength(24000);
+    const rms = start => Math.sqrt(pcm.subarray(start, start + 4800).reduce((s, v) => s + v * v, 0) / 4800);
+    expect(rms(3600)).toBeGreaterThan(0.015);
+    expect(rms(15600) / rms(3600)).toBeCloseTo(3, 0);
+});
+
 for (const [ext, codec] of [['mp3','libmp3lame'], ['m4a','aac'], ['ogg','libvorbis'], ['webm','libopus']]) {
     test('decode ' + ext + ' from an owned input copy', async ({page}, testInfo) => {
         await page.goto('/');

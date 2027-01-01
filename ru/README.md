@@ -39,6 +39,26 @@ const source = await importAudio(file, { sampleRate: 48000 });
 Передайте результат в `audio.source`. Чтобы видео закончилось вместе со
 звуком, задайте конец последнего кадра по `source.durationUs`.
 
+## Микшер PCM
+
+[`mixAudio`](../docs/audio.md#mix-pcm-tracks) сводит голос, фон и звуковые
+эффекты с общей частотой дискретизации. Для сведения готового PCM достаточно
+JavaScript. В этом примере голос вступает через полсекунды, фон повторяется
+и плавно затихает за полсекунды после окончания речи.
+
+```js
+import { importAudio, mixAudio } from '@grundyjs/canvas-take/audio';
+const voice = await importAudio(voiceFile);
+const background = await importAudio(backgroundFile);
+const source = mixAudio([
+    { source: voice, startUs: 500_000 },
+    { source: background, gain: 0.15, loop: true, fadeOutUs: 500_000 }
+], { durationUs: voice.durationUs + 1_000_000 });
+```
+
+Передайте результат в `audio.source`. Если `source.clippedSamples` больше нуля,
+уменьшите громкость дорожек и повторите сведение.
+
 ## Перенос озвучки из M4A
 
 С версии 0.15.0 функция `importM4aAudio` из `@grundyjs/canvas-take/video/m4a` читает готовую

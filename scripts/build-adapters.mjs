@@ -29,6 +29,8 @@ await build({ entryPoints: { 'apng-worker-runtime': 'src/apng-worker-runtime.ts'
 await copyApngNotices();
 await copyApngNotices('dist');
 // Inline internal preparation helpers; keep the public controller entry standalone and codec-free.
+await build({ entryPoints: ['src/audio.ts'], outfile: 'dist/audio.js', bundle: true,
+    format: 'esm', platform: 'browser', target: 'es2022' });
 await build({ entryPoints: ['src/zip.ts'], outfile: 'dist/zip.js', bundle: true,
     format: 'esm', platform: 'browser', target: 'es2022' });
 await build({ entryPoints: ['src/video.ts'], outfile: 'dist/video.js', bundle: true,

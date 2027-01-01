@@ -1,4 +1,5 @@
 import type { PreparedAudio } from './video.js';
+export {mixAudio, type AudioMixTrack, type AudioMixOptions, type MixedAudio} from './internal/audio-mix.js';
 
 export type AudioInput = Blob | ArrayBuffer | Uint8Array;
 

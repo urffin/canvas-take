@@ -5,7 +5,7 @@ import {createMp4Muxer} from '@grundyjs/canvas-take/video/mp4';
 import {createWebmMuxer} from '@grundyjs/canvas-take/video/webm';
 import {openBrowserVideoResultStore} from '@grundyjs/canvas-take/video/browser';
 import {provisionNodeVideoDestination} from '@grundyjs/canvas-take/video/node';
-import {importAudio, createFfmpegAudioDecoder} from '@grundyjs/canvas-take/audio';
+import {importAudio, mixAudio, createFfmpegAudioDecoder} from '@grundyjs/canvas-take/audio';
 
 assert.equal(typeof createExternalVideoExporter, 'function');
 await assert.rejects(openBrowserVideoResultStore({scopeId: '00000000-0000-4000-8000-000000000001', mode: 'reopen'}),
@@ -38,6 +38,11 @@ try {
     assert.equal(pcm.durationUs, narration.durationUs);
     assert.equal(pcm.channels.length, 1);
     assert.ok(pcm.channels[0].every(sample => Math.abs(sample) < 0.001));
+    const cue = {sampleRate: pcm.sampleRate, channels: [Float32Array.of(1)]};
+    const mixed = mixAudio([{source: pcm}, {source: cue, startUs: 250000, gain: 0.5}]);
+    assert.equal(mixed.durationUs, pcm.durationUs);
+    assert.equal(mixed.clippedSamples, 0);
+    assert.ok(Math.abs(mixed.channels[0][12000] - 0.5) < 0.001);
     assert.equal(narration.presentationSamples, 24000);
     assert.equal(narration.durationUs, 500000);
     for (const [make, config] of [

@@ -59,8 +59,9 @@ Input frames are snapshotted as owned sRGB RGBA8, composited against `background
 ## Prepared audio and synchronization
 
 Use `audio` for PCM or [`audioCopy` for an already encoded track](m4a.md).
-[Import an audio file](audio.md) to prepare `audio.source` at 44100 or 48000 Hz.
-The two options are mutually exclusive. Copy mode always requires matching
+The two options are mutually exclusive. [Import an audio file](audio.md) or
+[mix PCM tracks](audio.md#mix-pcm-tracks) to prepare `audio.source` at 44100 or 48000 Hz.
+Copy mode always requires matching
 presentation lengths and supports both Blob and external MP4 output.
 
 `PreparedAudio` is planar Float32 PCM with equal, nonempty channel lengths and finite samples in [-1, 1]. SharedArrayBuffer-backed or detached PCM input is rejected. The sample rate and channel count must match the explicit audio config. Perform any resampling, mixing or normalization before export. The controller validates and copies the entire source synchronously before the first initialization await. Later caller mutations cannot change the export. Live MediaStreamTrack and AudioContext inputs are not accepted.
@@ -76,7 +77,7 @@ The implementation uses integer arithmetic for sample/timestamp rescaling, block
 | `error` | Reject if the prepared sample count differs from the sample-quantized video duration. Short audio fails as soon as the next frame would exceed it; extra audio fails at finish. |
 | `trim-or-pad` | Discard source samples beyond the video endpoint, or append PCM silence if narration is shorter. These changes are explicit, not inferred from codec availability. |
 
-There is no delayed-track offset in the first version; prepare leading silence externally. Audio encoders report the presentation sample count and leading/trailing discard counts in their end event. The muxer must express those trims in the container and align the first audible input sample with zero. Raw packet timestamps can be signed to represent codec delay; they must not be independently rebased per track. The controller validates that presentation sample counts match its submitted timeline.
+To delay a track, set its `startUs` in `mixAudio` before export. Audio encoders report the presentation sample count and leading/trailing discard counts in their end event. The muxer must express those trims in the container and align the first audible input sample with zero. Raw packet timestamps can be signed to represent codec delay; they must not be independently rebased per track. The controller validates that presentation sample counts match its submitted timeline.
 
 An AAC adapter must establish reliable priming/padding behavior before claiming support. If the chosen backend cannot report or otherwise verifiably account for it, that combination is unsupported for this contract. Do not guess zero delay. The implemented AAC adapter uses a pinned libavcodec WASM backend with sample-unit packet positions and independent decoding tests. It does not infer delay from native WebCodecs AAC capability checks.
 

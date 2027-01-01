@@ -2,6 +2,7 @@ import {importAudio as decode, type AudioDecoderAdapter} from './audio.js';
 import {decodeWithFfmpeg} from './internal/audio-ffmpeg.mjs';
 
 export type {AudioInput, AudioDecodeOptions, AudioDecoderAdapter, AudioImportOptions, ImportedAudio} from './audio.js';
+export {mixAudio, type AudioMixTrack, type AudioMixOptions, type MixedAudio} from './audio.js';
 
 /** Supply a trusted executable path, for example the path provided by ffmpeg-static. */
 export function createFfmpegAudioDecoder(executable = 'ffmpeg'): AudioDecoderAdapter {

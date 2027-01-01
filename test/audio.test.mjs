@@ -164,7 +164,7 @@ test('distinguish unavailable FFmpeg from invalid input and allow retry', async 
 });
 
 test('browser resolution excludes Node and FFmpeg', async () => {
-    const result = await build({stdin: {contents: "export {importAudio} from '@grundyjs/canvas-take/audio'", resolveDir: process.cwd()},
+    const result = await build({stdin: {contents: "export {importAudio, mixAudio} from '@grundyjs/canvas-take/audio'", resolveDir: process.cwd()},
         write: false, platform: 'browser', bundle: true, format: 'esm'});
     assert.match(result.outputFiles[0].text, /OfflineAudioContext/);
     assert.doesNotMatch(result.outputFiles[0].text, /node:|ffmpeg|mediabunny/i);

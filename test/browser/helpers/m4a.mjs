@@ -10,8 +10,11 @@ export async function copyNarration(file) {
 
 export async function encodeNarration(file) {
     const {importAudio} = await import('/dist/audio.js');
+    return encodePcm(await importAudio(file));
+}
+
+export async function encodePcm(source) {
     const {createAacAudioEncoder} = await import('/dist/video-aac.js');
-    const source = await importAudio(file);
     const config = {codec:'mp4a.40.2', bitstreamFormat:'aac', sampleRate:source.sampleRate,
         numberOfChannels:source.numberOfChannels, bitrate:128000};
     return renderNarration(source, {audio: {source, config, endPolicy:'error', encoder:createAacAudioEncoder()}});
