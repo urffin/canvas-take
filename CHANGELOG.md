@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0
+
+- Add `importAudio` in `@grundyjs/canvas-take/audio` to decode files or bytes to mono or stereo Float32 PCM at 48 kHz (default) or 44.1 kHz. Pass the result directly to either offline video exporter as `audio.source`.
+- Import WAV, MP3, M4A/AAC, Ogg and WebM using the codecs available in the browser or an external FFmpeg executable in Node.js. Applications can also provide a custom decoder, cancel an import and limit input and PCM sizes.
+- Use `presentationSamples` and `durationUs` to synchronize video with the decoded audio. The existing `/video/m4a` path still copies compatible AAC-LC into MP4 without re-encoding.
+
 ## 0.16.0
 
 - Add macOS support to `/video/node` for MP4 and WebM export to a controlled local directory on Node.js 22 and 24. Browser recording, browser export and codec requirements are unchanged.
