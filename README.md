@@ -98,7 +98,9 @@ Auto format order: WebM VP9, VP8, generic WebM, MP4. With audio, the VP9 and VP8
 
 Keep canvas bitmap dimensions fixed from start until stop, including while paused. CSS scaling is allowed. Size changes fail the recording. Canvas must remain origin-clean. The video recorder does not support screen capture, frame-by-frame video encoding or server upload. Chunks are retained in memory: use a duration limit or stop explicitly. If background-tab throttling is unacceptable, the caller should dispose when the page becomes hidden. Codec support depends on the browser and available resources.
 
-Development: Node.js 22+, `npm install`, `npm test`, `npm pack`. ESM and declarations are emitted to dist. `npm pack` rebuilds automatically; `npm publish` runs tests before packing. The integration example expects AlgiViz in a sibling directory and is served by the included local server.
+For development, use Node.js 22 (`nvm use`) and run `npm ci`. Run `npm run dev` to build the library and serve the examples at `http://127.0.0.1:3012/canvas-take/examples/index.html`. The insertion sort and BFS examples require a built AlgiViz checkout in the sibling `algiviz` directory. Open `png.html` in the same URL directory for a standalone example.
+
+Run `npm test` and `npm run test:package` directly on macOS, Linux or Windows with Node.js 22 or 24. `npm pack` rebuilds ESM and declarations in `dist`. `npm publish` runs tests before packing.
 
 See [MediaRecorder stop](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/stop) and [format support](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/isTypeSupported_static).
 MediaRecorder WebM output may omit duration metadata: playback can work while the player reports an indefinite duration. For reliable seeking or publication, remux the output separately. CanvasTake does not rewrite container metadata.

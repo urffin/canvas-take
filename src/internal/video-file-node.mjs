@@ -27,7 +27,7 @@ async function canonical(path){
 /** Explicit provisioning mutates only a fresh private directory. Preflight never runs probes. */
 export async function provisionNodeVideoDestination(directory,options={}){
     if(options.trust!=='controlled-local-directory')throw fail('explicit controlled local directory profile required');
-    if(!['win32','linux'].includes(process.platform)||![22,24].includes(Number(process.versions.node.split('.')[0])))throw fail('unverified runtime/platform profile');
+    if(!['win32','linux','darwin'].includes(process.platform)||![22,24].includes(Number(process.versions.node.split('.')[0])))throw fail('unverified runtime/platform profile');
     const root=await canonical(directory),rootId=id(await info(root)),run=join(root,'.canvastake-'+randomUUID());
     const maxWriteBytes=options.maxWriteBytes??MAX_WRITE,maxAttempts=options.maxAttempts??1024;
     if(!integer(maxWriteBytes,1)||maxWriteBytes>MAX_WRITE||!integer(maxAttempts,1))throw new RangeError('Invalid receiver bounds');

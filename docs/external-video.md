@@ -105,16 +105,22 @@ write to the same name. Staging cleanup requires confirmation that physical I/O 
 ## Node destination
 
 Import `/video/node` only from Node code. Pass an existing canonical directory with
-`{trust: 'controlled-local-directory'}` on Node 22 or 24 under Linux or Windows. The receiver
+`{trust: 'controlled-local-directory'}` on Node 22 or 24 under macOS, Linux or Windows. The receiver
 assumes the application controls the directory and cooperating callers. Commit returns a receipt
 with a `path` and a `read()` method for the original version. Recovery is scoped to the live
 receiver. Reuse the receiver to bind new attempts and supply encoders that work in your Node process.
 
+On macOS, paths such as `/tmp` and `/var` can include symbolic links. Resolve a trusted
+directory with `realpath` before provisioning and ensure you control the resolved directory.
+The receiver rejects symlinked ancestors and checks that the volume supports hard links for
+exclusive creation and rename for replacement.
+
 ```ts
+import {realpath} from 'node:fs/promises';
 import {provisionNodeVideoDestination} from '@grundyjs/canvas-take/video/node';
 
 async function bindFile(directory: string) {
-    const receiver = await provisionNodeVideoDestination(directory, {trust: 'controlled-local-directory'});
+    const receiver = await provisionNodeVideoDestination(await realpath(directory), {trust: 'controlled-local-directory'});
     return receiver.bind('movie.webm'); // Pass the binding's destination to createExternalVideoExporter.
 }
 ```

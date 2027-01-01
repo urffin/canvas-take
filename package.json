@@ -140,6 +140,7 @@
     "./gif/worker-runtime": "./dist/gif-worker-runtime.js"
   },
   "scripts": {
+    "dev": "npm run build && node examples/server.cjs",
     "build": "tsc -p tsconfig.json && node scripts/build-adapters.mjs",
     "test": "npm run build && node --test test/*.test.mjs",
     "release:maps": "node scripts/source-maps.mjs",

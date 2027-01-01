@@ -116,10 +116,16 @@ origin-clean. Захват экрана, покадровое кодирован
 Если замедление фоновой вкладки недопустимо, вызывайте dispose при скрытии страницы.
 Поддержка кодеков зависит от браузера и доступных ресурсов.
 
-Разработка: Node.js 22+, `npm install`, `npm test`, `npm pack`. ESM и декларации
-создаются в dist. `npm pack` автоматически пересобирает пакет; `npm publish`
-запускает тесты до упаковки. Интеграционный пример ожидает AlgiViz в соседнем
-каталоге и запускается через включённый в репозиторий локальный сервер.
+Для разработки выберите Node.js 22 (`nvm use`) и выполните `npm ci`.
+Команда `npm run dev` соберёт библиотеку и запустит сервер примеров по адресу
+`http://127.0.0.1:3012/canvas-take/examples/index.html`. Для сортировки вставками
+и обхода графа в ширину нужен собранный AlgiViz в соседнем каталоге `algiviz`.
+Чтобы открыть пример без AlgiViz, замените в адресе `index.html` на `png.html`.
+
+На macOS, Linux и Windows с Node.js 22 или 24 запустите `npm test`
+и `npm run test:package` прямо в каталоге проекта.
+`npm pack` пересобирает ESM и декларации в `dist`. Перед упаковкой
+`npm publish` запускает тесты.
 
 См. [остановку MediaRecorder](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/stop)
 и [проверку формата](https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder/isTypeSupported_static).

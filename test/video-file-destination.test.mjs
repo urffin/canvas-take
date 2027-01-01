@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {fork} from 'node:child_process';
 import {once} from 'node:events';
 import {provisionNodeVideoDestination} from '../dist/internal/video-file-node.mjs';
+import {provisionNodeVideoDestination as provisionPublicDestination} from '../dist/video-node.js';
 import {createExternalVideoExporter} from '../dist/internal/video-external.js';
 import {fixtures,canvas,deferred,turn} from './fixtures/video-external.mjs';
 
@@ -59,6 +60,27 @@ test('D6: publication-time no-replace holds against another receiver process',as
  const f=await fixture();let child;try{const b=f.bind(),tx=await prepared(b);child=fork(new URL('./fixtures/video-file-process.mjs',import.meta.url),[f.root,'movie.mp4'],{stdio:['ignore','ignore','inherit','ipc']});const [ready]=await once(child,'message');assert.equal(ready.ready,true);
   const childResult=once(child,'message');child.send('commit');const outcome=await tx.commit(),[other]=await childResult;assert.equal([outcome.status,other.status].filter(s=>s==='committed').length,1);assert.equal(other.live,0);await settle(tx,outcome);const actual=[...await readFile(join(f.root,'movie.mp4'))];assert.deepEqual(actual,outcome.status==='committed'?[...bytes]:[7,7,7]);zero(f.receiver);
  }finally{child?.kill();await f.dispose();}
+});
+test('D7: a linked parent requires the canonical directory before provisioning', async t => {
+    // Model macOS /var -> /private/var without depending on the host's temp directory layout.
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'canvastake-linked-parent-')));
+    t.after(() => rm(root, {recursive: true, force: true}));
+    const parent = join(root, 'private', 'var');
+    const alias = join(root, 'var');
+    const directory = join(alias, 'video exports');
+    const options = {trust: 'controlled-local-directory'};
+    await mkdir(join(parent, 'video exports'), {recursive: true});
+    await symlink(parent, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    await assert.rejects(provisionPublicDestination(directory, options), /scope ancestors/);
+    assert.deepEqual(await readdir(directory), []);
+
+    const canonical = await realpath(directory);
+    const receiver = await provisionPublicDestination(canonical, options);
+    const tx = await prepared(receiver.bind('movie.mp4'));
+    const outcome = await tx.commit();
+    await settle(tx, outcome);
+    assert.equal(outcome.status, 'committed');
+    assert.deepEqual(new Uint8Array(await readFile(join(canonical, 'movie.mp4'))), bytes);
 });
 test('D7: invalid names, aliases, symlink/reparse/non-regular targets and parent rebinding',async()=>{
  const f=await fixture();try{for(const name of ['../x.mp4','MOVIE.mp4','con.mp4','movie..mp4','/x.mp4','x.webm/child'])assert.throws(()=>f.bind(name));
