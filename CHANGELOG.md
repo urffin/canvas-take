@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0
+
+- Add `mixAudio` in `@grundyjs/canvas-take/audio` to combine mono and stereo PCM tracks in browsers and Node.js. Use a common sample rate of 44.1 or 48 kHz and pass the mix to either offline video exporter as `audio.source`.
+- Position and trim each track, adjust its gain, repeat it for a fixed duration and apply linear fades. Set the output duration to trim the mix or pad it with silence.
+- Inspect `peak` and `clippedSamples` to adjust levels. The mixer limits the final sum by default or rejects overloads with `clipping: 'error'`.
+
 ## 0.17.0
 
 - Add `importAudio` in `@grundyjs/canvas-take/audio` to decode files or bytes to mono or stereo Float32 PCM at 48 kHz (default) or 44.1 kHz. Pass the result directly to either offline video exporter as `audio.source`.
