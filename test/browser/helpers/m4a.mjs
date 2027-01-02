@@ -2,10 +2,40 @@ import { importM4aAudio } from '/dist/video-m4a.js';
 import { createOfflineVideoExporter } from '/dist/video.js';
 import { createWebCodecsVideoEncoder } from '/dist/video-webcodecs.js';
 import { createMp4Muxer } from '/dist/video-mp4.js';
+import { createSceneTimeline, renderTimeline } from '/dist/timeline.js';
 
 export async function copyNarration(file) {
     const audioCopy = await importM4aAudio(file);
     return renderNarration(audioCopy, {audioCopy});
+}
+
+export async function renderEpisode(file, portrait) {
+    const audioCopy = await importM4aAudio(file);
+    const timeline = createSceneTimeline({
+        fps: 25, durationUs: audioCopy.durationUs, minLastFrameUs: 1000,
+        markers: [{id:'word',timestampUs:170000}],
+        scenes: [{id:'intro'}, {id:'demo',startMarker:'word',markers:[{id:'flash',offsetUs:100000}]}]
+    });
+    const video = createWebCodecsVideoEncoder();
+    const config = {codec:'avc1.42E01F', bitstreamFormat:'avc', width:portrait?90:160, height:portrait?160:90, bitrate:500000};
+    const support = await video.checkSupport(config);
+    if (!support.supported) return {unsupported:support.reason};
+    const surface = document.createElement('canvas');
+    surface.width = config.width;
+    surface.height = config.height;
+    const ctx = surface.getContext('2d');
+    const source = timeline.source(({scene, lastMarker}) => {
+        ctx.fillStyle = scene.id === 'intro' ? 'black' : lastMarker.id === 'flash' ? 'white' : '#808080';
+        ctx.fillRect(0, 0, surface.width, surface.height);
+        return surface;
+    });
+    const exporter = await createOfflineVideoExporter({video:{encoder:video,config}, audioCopy, muxer:createMp4Muxer()});
+    try {
+        await renderTimeline(source, {format:'mp4',exporter});
+        const result = await exporter.finish();
+        return {durationUs:result.durationUs, samples:result.audioPresentationSamples,
+            frames:result.videoFrames, bytes:[...new Uint8Array(await result.blob.arrayBuffer())]};
+    } finally {exporter.dispose();}
 }
 
 export async function encodeNarration(file) {

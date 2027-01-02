@@ -1,5 +1,19 @@
 import { test, expect } from '@playwright/test';
 
+test('scene preview keeps the current cue when changing endings and allows backward seeks', async ({page}) => {
+    await page.goto('/examples/scenes.html');
+    const status = page.locator('output');
+    await expect(page.locator('canvas')).toHaveCount(2);
+    await page.getByRole('button', {name:/Turn/}).click();
+    await expect(status).toHaveText('3.50s / 9.75s · route');
+    await page.getByRole('button', {name:/Ending/}).click();
+    await expect(status).toHaveText('6.25s / 9.75s · profile');
+    await page.getByRole('combobox').selectOption({label:'Rutube'});
+    await expect(status).toHaveText('6.25s / 8.50s · description');
+    await page.getByRole('button', {name:/Start/}).click();
+    await expect(status).toHaveText('0.00s / 8.50s · intro');
+});
+
 for (const kind of ['HTMLCanvasElement', 'OffscreenCanvas']) {
     test('PNG snapshots, alpha and timing on ' + kind, async ({ page }) => {
         await page.goto('/');

@@ -38,6 +38,10 @@ one archive with optional timing metadata, pass a fresh sequence to
 
 ## Reuse one scene across formats
 
+For several scenes, narration markers or an exact audio endpoint, see
+[Scenes and markers](../scenes.md). Use `timeline.source(render)` wherever
+this guide takes a `FrameSource`.
+
 The same frame source works with all offline exporters. A renderer receives
 the original time in microseconds on every pass, including when a target
 stores delays in milliseconds. Use a fresh exporter for each pass.

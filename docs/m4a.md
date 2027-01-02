@@ -7,6 +7,10 @@ No separate Mediabunny installation or AAC Worker is required.
 
 ## End a video at the narration boundary
 
+For a script with several scenes, [build a scene timeline](scenes.md)
+with `durationUs: audioCopy.durationUs` and `minLastFrameUs: 1000` to
+apply the same final-frame rule automatically.
+
 The application supplies a 2D canvas, a drawing function and a file selected
 by the user. This example uses a 30 fps grid and adjusts the last interval
 to the audio duration. A remainder shorter than one millisecond is merged

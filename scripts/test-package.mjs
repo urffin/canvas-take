@@ -19,6 +19,7 @@ const run = (args, cwd) => execFileSync(process.execPath, [npm, ...args], {
 try {
     const [packed] = JSON.parse(run(['pack', '--json', '--pack-destination', workspace], root));
     for (const path of ['dist/audio.js', 'dist/audio.d.ts', 'dist/audio-node.js', 'dist/audio-node.d.ts', 'docs/audio.md',
+        'docs/scenes.md', 'examples/scenes.html',
         'dist/zip.js', 'dist/zip.d.ts', 'docs/png-zip/README.md', 'docs/png-zip/example.ts',
         'dist/png.js', 'dist/png.d.ts', 'dist/timeline.js', 'dist/timeline.d.ts',
         'docs/png-sequence/README.md', 'docs/png-sequence/example.ts', 'examples/png.html']) {
@@ -71,11 +72,30 @@ try {
     await writeFile(join(workspace, 'consumer.ts'), `
 import { createPngSequence, type PngFrame, type PngSequence } from '@grundyjs/canvas-take/png';
 import { writePngZip } from '@grundyjs/canvas-take/zip';
-import { createFrameTimeline, renderTimeline, type FrameSource } from '@grundyjs/canvas-take/timeline';
+import { createFrameTimeline, createSceneTimeline, renderTimeline, type FrameSource, type SceneSpec,
+    type SceneFrame, type SceneTime, type TimelineMarker } from '@grundyjs/canvas-take/timeline';
 const pixel = { width: 1, height: 1, getContext: () => ({ getImageData: () => ({
     data: new Uint8ClampedArray([0,0,0,255])
 }) }), convertToBlob: async () => new Blob(['fixture'], {type: 'image/png'}) } as unknown as OffscreenCanvas;
 const scene: FrameSource = { fps: 1000, frameCount: 1, render: () => pixel };
+const common: readonly SceneSpec[] = [{ id: 'intro' }];
+const cut = createSceneTimeline({ fps: 30, durationUs: 100500, minLastFrameUs: 1000,
+    markers: [{ id: 'word', timestampUs: 50000 }],
+    scenes: [...common, { id: 'close', startMarker: 'word', markers: [{ id: 'arrow', offsetUs: 10000 }] }] });
+const marker: TimelineMarker = cut.marker('arrow');
+const preview: SceneTime = cut.sample(marker.timestampUs);
+if (preview.scene.id !== 'close' || preview.localTimeUs !== 10000) throw Error('Cue timing');
+for (const frame of cut) {
+    const time: SceneFrame = frame;
+    if (time.scene.id !== cut.sample(time.timestampUs).scene.id) throw Error('Seek mismatch');
+}
+let lastEnd = 0;
+const layout: FrameSource = cut.source(({ scene, progress }) => {
+    if (!scene.id || progress < 0 || progress > 1) throw Error('Invalid scene');
+    return pixel;
+});
+for await (const frame of createPngSequence(layout)) lastEnd = frame.timestampUs + frame.durationUs;
+if (lastEnd !== cut.durationUs || cut.frameCount !== 3) throw Error('Lost narration endpoint');
 const sequence: PngSequence = createPngSequence(scene);
 const first = await sequence.next();
 if (first.done) throw Error('Missing PNG frame');

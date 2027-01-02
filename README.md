@@ -69,6 +69,32 @@ import { importM4aAudio } from '@grundyjs/canvas-take/video/m4a';
 const audioCopy = await importM4aAudio(file);
 ```
 
+## Scenes and markers
+
+[Time scene changes to narration](docs/scenes.md) and reuse the same script
+in landscape and portrait. Here the demo begins at a spoken cue and the
+arrow appears 300 ms later. The last frame ends with the M4A track above.
+
+```js
+import { createSceneTimeline } from '@grundyjs/canvas-take/timeline';
+
+const timeline = createSceneTimeline({
+    fps: 30, durationUs: audioCopy.durationUs, minLastFrameUs: 1000,
+    markers: [{ id: 'explain', timestampUs: 2_500_000 }],
+    scenes: [
+        { id: 'intro' },
+        { id: 'demo', startMarker: 'explain', markers: [{ id: 'arrow', offsetUs: 300_000 }] }
+    ]
+});
+const source = timeline.source(({ scene, progress, lastMarker }) => {
+    draw(canvas, scene.id, progress, lastMarker?.id);
+    return canvas;
+});
+```
+
+Use `timeline.sample(timestampUs)` to seek and `renderTimeline(source, target)`
+to export. [Preview two layouts and switch endings](examples/scenes.html).
+
 ## PNG frames and shared timing
 
 Since 0.13.0, you can reuse one renderer across offline formats.

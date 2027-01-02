@@ -72,6 +72,33 @@ MP4 в память или во внешний файл. Звук сохраня
 npm install @grundyjs/canvas-take
 ```
 
+## Сцены и маркеры
+
+[Привяжите смену сцен к озвучке](../docs/scenes.md) и используйте один сценарий
+для горизонтального и вертикального роликов. В этом примере демонстрация
+начинается на реплике, а через 300 мс появляется стрелка. Длительность берём
+из дорожки M4A, полученной через `importM4aAudio`.
+
+```js
+import { createSceneTimeline } from '@grundyjs/canvas-take/timeline';
+
+const timeline = createSceneTimeline({
+    fps: 30, durationUs: audioCopy.durationUs, minLastFrameUs: 1000,
+    markers: [{ id: 'explain', timestampUs: 2_500_000 }],
+    scenes: [
+        { id: 'intro' },
+        { id: 'demo', startMarker: 'explain', markers: [{ id: 'arrow', offsetUs: 300_000 }] }
+    ]
+});
+const source = timeline.source(({ scene, progress, lastMarker }) => {
+    draw(canvas, scene.id, progress, lastMarker?.id);
+    return canvas;
+});
+```
+
+Для перемотки используйте `timeline.sample(timestampUs)`, для экспорта —
+`renderTimeline(source, target)`. [Пример с двумя ориентациями и разными концовками](../examples/scenes.html).
+
 ## Кадры PNG и общая шкала времени
 
 С версии 0.13.0 одну функцию отрисовки можно использовать

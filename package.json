@@ -22,6 +22,7 @@
     "docs/offline-aac.md",
     "docs/m4a.md",
     "docs/audio.md",
+    "docs/scenes.md",
     "docs/offline-webm.md",
     "docs/apng-export.md",
     "docs/webp-export.md",
@@ -29,6 +30,7 @@
     "docs/png-zip/README.md",
     "docs/png-zip/example.ts",
     "examples/png.html",
+    "examples/scenes.html",
     "examples/webp.html",
     "docs/drafts"
   ],

@@ -27,6 +27,35 @@ test('copy M4A into H.264 MP4 without an AAC encoder', async ({page}, testInfo) 
     expect(layout.leading).toBe(1024);
 });
 
+test('narration cues drive the same scene changes in wide and tall MP4s', async ({page}, testInfo) => {
+    const source = testInfo.outputPath('narration.m4a');
+    await promisify(execFile)(ffmpeg, ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+        'sine=frequency=550:duration=0.5:sample_rate=48000', '-c:a', 'aac', source]);
+    const data = [...await readFile(source)];
+    await page.goto('/');
+    for (const portrait of [false, true]) {
+        const result = await page.evaluate(async ({data, portrait}) => {
+            const {renderEpisode} = await import('/m4a.js');
+            return renderEpisode(new Uint8Array(data), portrait);
+        }, {data, portrait});
+        if (result.unsupported) {
+            expect(testInfo.project.name, result.unsupported).not.toBe('chromium');
+            test.skip(true, result.unsupported);
+        }
+        expect(result.samples).toBe(24000);
+        expect(result.frames).toBe(13);
+        expect(result.durationUs).toBe(500000);
+        const path = testInfo.outputPath(portrait ? 'tall.mp4' : 'wide.mp4');
+        const bytes = Buffer.from(result.bytes);
+        await writeFile(path, bytes);
+        const layout = readAudioLayout(bytes);
+        expect(layout.presentationSamples).toBe(24000);
+        const {presentation, videoGray} = await decodeOfflineAudio(path, 1, layout);
+        expect(presentation[0]).toHaveLength(24000);
+        expect(videoGray.map(v => v < 64 ? 0 : v < 192 ? 1 : 2)).toEqual([0,0,0,0,0,1,1,2,2,2,2,2,2]);
+    }
+});
+
 async function exportAv(page,options){
     await page.goto('/');
     return page.evaluate(async options=>{
