@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0
+
+- Add `createSceneTimeline` in `@grundyjs/canvas-take/timeline` to position scenes at narration markers or explicit times. Scene-relative markers move with their scene when an edit changes its start.
+- Seek by time or frame, inspect local progress and collect markers over an interval. Reuse a script across landscape and portrait layouts, with separate endings for different narration edits.
+- Set `durationUs` to end the last frame at the exact M4A or PCM endpoint. Use `minLastFrameUs` to merge a short tail into the preceding frame. See the [scene guide](docs/scenes.md) and [interactive example](examples/scenes.html).
+
 ## 0.18.0
 
 - Add `mixAudio` in `@grundyjs/canvas-take/audio` to combine mono and stereo PCM tracks in browsers and Node.js. Use a common sample rate of 44.1 or 48 kHz and pass the mix to either offline video exporter as `audio.source`.
